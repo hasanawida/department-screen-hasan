@@ -410,7 +410,8 @@ export function menuFromRows(rows: MenuRow[]): WeekMenu {
 }
 
 export function menuNotesFromRows(rows: MenuRow[]): string[] {
-  return lines(rows.find(r => r.meal === MENU_NOTES)?.items ?? "");
+  // רק ההערות של יום ראשון (0) הן ההערות של השבוע; ביום 6 נשמר שם של תפריט קבוע (lib/menu-templates)
+  return lines(rows.find(r => r.meal === MENU_NOTES && r.day_index === 0)?.items ?? "");
 }
 
 export function menuHasContent(menu: WeekMenu): boolean {

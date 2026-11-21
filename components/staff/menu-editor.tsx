@@ -2,6 +2,7 @@
 
 // עריכת התפריט השבועי — לדיאטנית (בקישור אישי) ולמנהלים.
 // שש ארוחות ביום כמו בתפריט של הדיאטנית, והערות לשבוע. כל שינוי נשמר לבד אחרי רגע.
+// "תפריטים קבועים": התפריטים שחוזרים על עצמם נשמרים בנפרד, ומהם משכפלים לשבועות (lib/menu-templates.ts).
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -17,11 +18,25 @@ import {
   DAY_NAMES, MEALS, MEAL_LABELS, MEAL_TIME, MENU_NOTES, SNACK_MEALS, addDaysISO, displaySettings, israelDateISO, menuFromRows,
   shortDate, weekDatesISO, weekStartISO, weeklyBoardSettings, type Meal, type MenuRow,
 } from "@/lib/week";
+import {
+  TEMPLATE_NAME_DAY, TEMPLATE_SLOTS, TEMPLATE_WEEKS, defaultTemplateName, freeTemplateSlot, isTemplateWeek, loadMenuTemplates, type MenuTemplate,
+} from "@/lib/menu-templates";
+import { ModeSwitch, TemplateHeader, TemplateTabs, WeekTemplatePanel, type EditorMode } from "@/components/staff/menu-templates";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 type Slot = Meal | typeof MENU_NOTES;
 const key = (day: number, meal: Slot) => `${day}|${meal}`;
 const NOTES_KEY = key(0, MENU_NOTES);
+/** השם של תפריט קבוע (רק ב"שבוע" השמור שלו) */
+const NAME_KEY = key(TEMPLATE_NAME_DAY, MENU_NOTES);
+
+/** כל התאים של תפריט שלם: כל הארוחות של כל הימים, וההערות של השבוע (בלי שם של תפריט קבוע) */
+function fullGrid(get: (k: string) => string): { day_index: number; meal: Slot; items: string }[] {
+  const grid: { day_index: number; meal: Slot; items: string }[] = [];
+  for (let d = 0; d < 7; d++) for (const m of MEALS) grid.push({ day_index: d, meal: m, items: get(key(d, m)) });
+  grid.push({ day_index: 0, meal: MENU_NOTES, items: get(NOTES_KEY) });
+  return grid;
+}
 
 const PLACEHOLDER: Record<Meal, string> = {
   wake: "ביסקוויטים / קרקרים",
@@ -43,9 +58,16 @@ export default function MenuEditor() {
   const supabase = useMemo(() => createClient(), []);
   const today = israelDateISO();
   const [weekOffset, setWeekOffset] = useState(0);
-  const weekStart = addDaysISO(weekStartISO(today), weekOffset * 7);
-  const weekDates = useMemo(() => weekDatesISO(weekStart), [weekStart]);
-  const todayIndex = weekDates.indexOf(today);
+  // תפריטים קבועים: במצב "templates" רואים ועורכים תפריט קבוע במקום שבוע
+  const [mode, setMode] = useState<EditorMode>("weeks");
+  const [tpl, setTpl] = useState<number | null>(null);
+  const editingTemplate = mode === "templates" && tpl !== null;
+  /** השבוע האמיתי שמוצג (גם כשעורכים תפריט קבוע — ממנו התאריכים של התצוגה המקדימה) */
+  const realWeekStart = addDaysISO(weekStartISO(today), weekOffset * 7);
+  /** מפתח הטעינה והשמירה: השבוע המוצג, או ה"שבוע" השמור של התפריט הקבוע שעורכים */
+  const weekStart = editingTemplate ? TEMPLATE_WEEKS[tpl as number] : realWeekStart;
+  const weekDates = useMemo(() => weekDatesISO(realWeekStart), [realWeekStart]);
+  const todayIndex = editingTemplate ? -1 : weekDates.indexOf(today);
 
   const [day, setDay] = useState(() => (todayIndex >= 0 ? todayIndex : 0));
   const [texts, setTexts] = useState<Record<string, string>>({});
@@ -80,6 +102,12 @@ export default function MenuEditor() {
   const [fwdSel, setFwdSel] = useState<string[]>([]);
   const [fwdBusy, setFwdBusy] = useState(false);
   const [fwdMsg, setFwdMsg] = useState("");
+  // התפריטים הקבועים שקיימים, והחלונית "תפריט קבוע" של שבוע רגיל
+  const [templates, setTemplates] = useState<MenuTemplate[] | null>(null);
+  const [tplFailed, setTplFailed] = useState(false);
+  const [tplPanel, setTplPanel] = useState(false);
+  const [tplBusy, setTplBusy] = useState(false);
+  const [tplMsg, setTplMsg] = useState("");
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const [cu, frameRef] = usePreviewCu();
 
@@ -102,11 +130,12 @@ export default function MenuEditor() {
   }, [supabase, weekStart]);
 
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { setDay(todayIndex >= 0 ? todayIndex : 0); setCopyAsk(false); setCopyMsg(""); setFwdOpen(false); setFwdMsg(""); setFwdSel([]); setFwdCount(FORWARD_SHOW); setFwdWeeks(null); }, [weekStart]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setDay(todayIndex >= 0 ? todayIndex : 0); setCopyAsk(false); setCopyMsg(""); setFwdOpen(false); setFwdMsg(""); setFwdSel([]); setFwdCount(FORWARD_SHOW); setFwdWeeks(null); setTplPanel(false); }, [weekStart]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** אילו מהשבועות הבאים כבר יש בהם תפריט */
+  /** אילו מהשבועות שאפשר לשכפל אליהם כבר יש בהם תפריט. משבוע רגיל — השבועות שאחריו; מתפריט קבוע — החל מהשבוע הנוכחי */
   const loadForward = useCallback(async (count: number) => {
-    const weeks = Array.from({ length: count }, (_, i) => addDaysISO(weekStart, 7 * (i + 1)));
+    const first = editingTemplate ? weekStartISO(today) : addDaysISO(weekStart, 7);
+    const weeks = Array.from({ length: count }, (_, i) => addDaysISO(first, 7 * i));
     // בקבוצות של 10 שבועות — כדי לא לעבור את מגבלת השורות של שאילתה אחת
     const groups: string[][] = [];
     for (let i = 0; i < weeks.length; i += 10) groups.push(weeks.slice(i, i + 10));
@@ -116,9 +145,15 @@ export default function MenuEditor() {
     const data = results.flatMap(r => r.data ?? []);
     const filled = new Set(data.filter(r => String(r.items ?? "").trim()).map(r => r.week_start));
     setFwdWeeks(weeks.map(week => ({ week, has: filled.has(week) })));
-  }, [supabase, weekStart]);
+  }, [supabase, weekStart, editingTemplate, today]);
 
   useEffect(() => { if (fwdOpen) loadForward(fwdCount); }, [fwdOpen, fwdCount, loadForward]);
+
+  /** אות למסכים לרענן — רק על שבועות אמיתיים (תפריט קבוע לא מוצג באף מסך) */
+  const signalWeeks = (weeks: string[]) => {
+    const real = weeks.filter(w => !isTemplateWeek(w));
+    if (real.length) signalScreens(supabase, real);
+  };
 
   // תאים שהשמירה שלהם נכשלה. הסימון "לא נשמר" נשאר עד שכולם נשמרו, והם נשמרים שוב לבד
   // כשהחיבור חוזר (בשמירה המוצלחת הבאה) — כדי ששמירה מוצלחת של תא אחר לא תסתיר כישלון קודם.
@@ -126,6 +161,14 @@ export default function MenuEditor() {
   const latest = useRef(new Map<string, string>());
   const upsertCell = (week: string, d: number, meal: Slot, items: string) =>
     supabase.from("weekly_menus").upsert({ week_start: week, day_index: d, meal, items, updated_at: new Date().toISOString() }, { onConflict: "week_start,day_index,meal" });
+
+  /** לפני שמחליפים או מוחקים את כל התפריט של שבוע: שמירות שמחכות לתאים שלו כבר לא רלוונטיות */
+  function dropPending(week: string) {
+    for (const id of Object.keys(timers.current)) {
+      if (id.startsWith(week + "|")) { clearTimeout(timers.current[id]); delete timers.current[id]; }
+    }
+    for (const id of Array.from(failed.current.keys())) if (id.startsWith(week + "|")) failed.current.delete(id);
+  }
 
   async function persist(d: number, meal: Slot, items: string, week: string) {
     setSave("saving");
@@ -140,7 +183,7 @@ export default function MenuEditor() {
         if (!again.error) { failed.current.delete(fid); weeks.push(f.week); }
       }
       // המסכים מתעדכנים תוך שניות (ולא רק ברענון הקבוע שלהם)
-      signalScreens(supabase, weeks);
+      signalWeeks(weeks);
     }
     setSave(failed.current.size ? "error" : "saved");
   }
@@ -154,7 +197,7 @@ export default function MenuEditor() {
         const again = await upsertCell(f.week, f.d, f.meal, latest.current.get(fid) ?? "");
         if (!again.error) { failed.current.delete(fid); weeks.push(f.week); }
       }
-      if (weeks.length) signalScreens(supabase, weeks);
+      if (weeks.length) signalWeeks(weeks);
       setSave(failed.current.size ? "error" : "saved");
     }, 15_000);
     return () => clearInterval(id);
@@ -168,6 +211,10 @@ export default function MenuEditor() {
     setSave("saving");
     clearTimeout(timers.current[week + "|" + k]);
     timers.current[week + "|" + k] = setTimeout(() => persist(d, meal, value, week), 700);
+    // שם של תפריט קבוע — מתעדכן מיד גם בשורת הבחירה
+    if (editingTemplate && k === NAME_KEY) {
+      setTemplates(list => list?.map(t => (t.slot === tpl ? { ...t, name: value.trim() || defaultTemplateName(t.slot) } : t)) ?? list);
+    }
   }
 
   /** אותה ארוחה לכל ימי השבוע (למשל ארוחת בוקר שחוזרת כל יום) */
@@ -183,7 +230,7 @@ export default function MenuEditor() {
       setSave("error");
       return;
     }
-    signalScreens(supabase, [weekStart]);
+    signalWeeks([weekStart]);
     setSave(failed.current.size ? "error" : "saved");
     setCopied(meal);
     setTimeout(() => setCopied(c => (c === meal ? null : c)), 2000);
@@ -209,30 +256,28 @@ export default function MenuEditor() {
     }
     const res = await supabase.from("weekly_menus").upsert(rows, { onConflict: "week_start,day_index,meal" });
     if (res.error) { setSave("error"); setCopyMsg("ההעתקה לא הצליחה. בדקו את החיבור ונסו שוב."); return; }
-    signalScreens(supabase, [weekStart]);
+    signalWeeks([weekStart]);
     setSave(failed.current.size ? "error" : "saved");
     load();
   }
 
   const toggleFwd = (week: string) => { setFwdMsg(""); setFwdSel(sel => (sel.includes(week) ? sel.filter(w => w !== week) : [...sel, week])); };
 
-  /** התפריט של השבוע הזה לשבועות שנבחרו — כל הארוחות וההערות, כך שכל שבוע שנבחר יהיה זהה */
+  /** התפריט שמוצג (של השבוע, או התפריט הקבוע) לשבועות שנבחרו — כל הארוחות וההערות, כך שכל שבוע שנבחר יהיה זהה */
   async function copyForward() {
     if (!fwdWeeks) return;
     const targets = fwdWeeks.filter(w => fwdSel.includes(w.week)).map(w => w.week);
     const replaced = fwdWeeks.filter(w => w.has && fwdSel.includes(w.week)).length;
     if (!targets.length) { setFwdMsg("בחרו לפחות שבוע אחד."); return; }
     const now = new Date().toISOString();
-    const grid: { day_index: number; meal: Slot; items: string }[] = [];
-    for (let d = 0; d < 7; d++) for (const m of MEALS) grid.push({ day_index: d, meal: m, items: texts[key(d, m)] ?? "" });
-    grid.push({ day_index: 0, meal: MENU_NOTES, items: texts[NOTES_KEY] ?? "" });
+    const grid = fullGrid(k => texts[k] ?? "");
     const rows = targets.flatMap(week_start => grid.map(r => ({ ...r, week_start, updated_at: now })));
     setFwdBusy(true);
     setFwdMsg("");
     const { error } = await supabase.from("weekly_menus").upsert(rows, { onConflict: "week_start,day_index,meal" });
     setFwdBusy(false);
     if (error) { setFwdMsg("השכפול לא הצליח. בדקו את החיבור ונסו שוב."); return; }
-    signalScreens(supabase, targets);
+    signalWeeks(targets);
     setFwdMsg(
       `שוכפל ל-${targets.length === 1 ? "שבוע אחד" : `${targets.length} שבועות`}: ` +
       targets.map(w => shortDate(w) + "–" + shortDate(addDaysISO(w, 6))).join(", ") + "." +
@@ -242,10 +287,114 @@ export default function MenuEditor() {
     loadForward(fwdCount);
   }
 
+  /* ───────────── תפריטים קבועים ───────────── */
+
+  const refreshTemplates = useCallback(async () => {
+    const list = await loadMenuTemplates(supabase);
+    setTplFailed(list === null);
+    if (list) setTemplates(list);
+    return list;
+  }, [supabase]);
+
+  useEffect(() => { refreshTemplates(); }, [refreshTemplates]);
+
+  /** מעבר ל"תפריטים קבועים": פותחים את הראשון (או את האחרון שהיה פתוח) */
+  async function openTemplates() {
+    setTplMsg("");
+    setTplPanel(false);
+    setFwdOpen(false);
+    setMode("templates");
+    const list = (await refreshTemplates()) ?? templates ?? [];
+    setTpl(cur => (cur !== null && list.some(t => t.slot === cur) ? cur : list[0]?.slot ?? null));
+  }
+
+  /** תפריט קבוע חדש וריק, שכותבים אותו כאן */
+  async function createTemplate() {
+    setTplMsg("");
+    setTplBusy(true);
+    const list = await refreshTemplates();
+    const slot = list ? freeTemplateSlot(list) : -1;
+    if (!list || slot < 0) {
+      setTplBusy(false);
+      if (!list) setTplMsg("לא הצלחנו ליצור תפריט קבוע. בדקו את החיבור ונסו שוב.");
+      return;
+    }
+    const { error } = await upsertCell(TEMPLATE_WEEKS[slot], TEMPLATE_NAME_DAY, MENU_NOTES, defaultTemplateName(slot));
+    if (error) { setTplBusy(false); setTplMsg("לא הצלחנו ליצור תפריט קבוע. בדקו את החיבור ונסו שוב."); return; }
+    await refreshTemplates();
+    setTplBusy(false);
+    setMode("templates");
+    setTpl(slot);
+  }
+
+  /** מחיקת תפריט קבוע. שבועות ששוכפלו ממנו לא משתנים */
+  async function deleteTemplate(slot: number) {
+    setTplMsg("");
+    const week = TEMPLATE_WEEKS[slot];
+    dropPending(week);
+    setTplBusy(true);
+    const { error } = await supabase.from("weekly_menus").delete().eq("week_start", week);
+    const list = await refreshTemplates();
+    setTplBusy(false);
+    if (error || !list || list.some(t => t.slot === slot)) { setTplMsg("המחיקה לא הצליחה. בדקו את החיבור ונסו שוב."); return; }
+    setSave("idle");
+    setTpl(list[0]?.slot ?? null);
+    setTplMsg("התפריט הקבוע נמחק. השבועות ששוכפלו ממנו לא השתנו.");
+  }
+
+  /** התפריט הקבוע במקום מה שכתוב בשבוע המוצג (כל הארוחות וההערות). התפריט הקבוע עצמו לא משתנה */
+  async function fillFromTemplate(slot: number) {
+    setTplMsg("");
+    const week = weekStart;
+    const name = templates?.find(t => t.slot === slot)?.name ?? defaultTemplateName(slot);
+    setTplBusy(true);
+    const { data, error } = await supabase.from("weekly_menus").select("day_index, meal, items").eq("week_start", TEMPLATE_WEEKS[slot]);
+    if (error) { setTplBusy(false); setTplMsg("המילוי לא הצליח. בדקו את החיבור ונסו שוב."); return; }
+    const source = new Map<string, string>();
+    for (const r of data ?? []) source.set(key(r.day_index, r.meal as Slot), String(r.items ?? ""));
+    // רשת מלאה: ארוחה שריקה בתפריט הקבוע מתרוקנת גם בשבוע, כדי שלא יישאר ערבוב של שני תפריטים
+    const grid = fullGrid(k => source.get(k) ?? "");
+    if (!grid.some(r => r.meal !== MENU_NOTES && r.items.trim())) { setTplBusy(false); setTplMsg(`התפריט הקבוע ״${name}״ ריק — אין מה למלא ממנו.`); return; }
+    dropPending(week);
+    setSave("saving");
+    const now = new Date().toISOString();
+    const res = await supabase.from("weekly_menus").upsert(grid.map(r => ({ ...r, week_start: week, updated_at: now })), { onConflict: "week_start,day_index,meal" });
+    setTplBusy(false);
+    if (res.error) { setSave("error"); setTplMsg("המילוי לא הצליח. בדקו את החיבור ונסו שוב."); return; }
+    signalWeeks([week]);
+    setSave(failed.current.size ? "error" : "saved");
+    setTplPanel(false);
+    setTplMsg(`השבוע מולא מהתפריט הקבוע ״${name}״. אפשר לשנות בו כל ארוחה — התפריט הקבוע לא משתנה.`);
+    load();
+  }
+
+  /** התפריט של השבוע המוצג נשמר כתפריט קבוע: חדש, או במקום תפריט קבוע קיים (השם שלו נשאר) */
+  async function saveWeekAsTemplate(target: number | "new", newName = "") {
+    setTplMsg("");
+    setTplBusy(true);
+    const list = await refreshTemplates();
+    if (!list) { setTplBusy(false); setTplMsg("השמירה לא הצליחה. בדקו את החיבור ונסו שוב."); return; }
+    const slot = target === "new" ? freeTemplateSlot(list) : target;
+    if (slot < 0) { setTplBusy(false); setTplMsg(`כבר שמורים ${TEMPLATE_SLOTS} תפריטים קבועים. אפשר לשמור במקום אחד מהם.`); return; }
+    const name = target === "new" ? newName.trim() || defaultTemplateName(slot) : list.find(t => t.slot === slot)?.name ?? defaultTemplateName(slot);
+    const week = TEMPLATE_WEEKS[slot];
+    dropPending(week);
+    const now = new Date().toISOString();
+    const rows = fullGrid(k => texts[k] ?? "").map(r => ({ ...r, week_start: week, updated_at: now }));
+    rows.push({ day_index: TEMPLATE_NAME_DAY, meal: MENU_NOTES, items: name, week_start: week, updated_at: now });
+    const { error } = await supabase.from("weekly_menus").upsert(rows, { onConflict: "week_start,day_index,meal" });
+    if (error) { setTplBusy(false); setTplMsg("השמירה לא הצליחה. בדקו את החיבור ונסו שוב."); return; }
+    await refreshTemplates();
+    setTplBusy(false);
+    setTplPanel(false);
+    setTplMsg(`נשמר כתפריט קבוע: ״${name}״. הוא מחכה ב״תפריטים קבועים״, ואפשר לשכפל ממנו תמיד.`);
+  }
+
   const rows = useMemo(() => {
     const out: MenuRow[] = [];
     for (const [k, items] of Object.entries(texts)) {
       const [d, meal] = k.split("|");
+      if (meal === MENU_NOTES && Number(d) !== 0) continue; // שם של תפריט קבוע — לא חלק מהתפריט
       out.push({ week_start: weekStart, day_index: Number(d), meal: meal as Slot, items });
     }
     return out;
@@ -256,56 +405,107 @@ export default function MenuEditor() {
   const filled = (d: number) => MEALS.filter(m => (texts[key(d, m)] ?? "").trim()).length;
   const weekEmpty = [0, 1, 2, 3, 4, 5, 6].every(d => filled(d) === 0);
   const weekLabel = weekOffset === 0 ? "השבוע" : weekOffset === 1 ? "שבוע הבא" : weekOffset === -1 ? "שבוע שעבר" : "";
+  const weekRange = shortDate(weekDates[0]) + "–" + shortDate(weekDates[6]);
+  const templateName = editingTemplate ? (texts[NAME_KEY] ?? "").trim() || defaultTemplateName(tpl as number) : "";
+  const toggleForward = () => { setTplPanel(false); setFwdOpen(o => !o); setFwdMsg(""); setFwdSel([]); };
+
+  const modeSwitch = (
+    <ModeSwitch mode={mode} count={templates?.length ?? 0}
+      onWeeks={() => { setTplMsg(""); setFwdOpen(false); setMode("weeks"); }} onTemplates={openTemplates} />
+  );
+  const templateTabs = (
+    <TemplateTabs templates={templates} failed={tplFailed} current={tpl} busy={tplBusy}
+      onPick={slot => { setTplMsg(""); setTpl(slot); }} onNew={createTemplate} onRetry={refreshTemplates} />
+  );
+  const templateMsg = tplMsg && <div className="rounded-2xl bg-[#FDF0CC] p-3 text-[15px] font-semibold" role="status">{tplMsg}</div>;
+
+  // "תפריטים קבועים" בלי תפריט פתוח (עדיין אין אף אחד, או שהם נטענים) — רק הבחירה, בלי העורך עצמו
+  if (mode === "templates" && tpl === null) {
+    return (
+      <div className="space-y-5">
+        {modeSwitch}
+        {templateMsg}
+        {templateTabs}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
+      {modeSwitch}
+
       {loadFailed && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#B56262]/40 bg-[#FDE8E1] p-4 text-[15px] text-[#7a2e22]" role="alert">
-          <span>התפריט של השבוע הזה לא נטען. בדקו את החיבור לאינטרנט. עד שהוא ייטען אי אפשר לערוך — כדי לא לדרוס את מה שכבר כתוב.</span>
+          <span>{editingTemplate ? "התפריט הקבוע" : "התפריט של השבוע הזה"} לא נטען. בדקו את החיבור לאינטרנט. עד שהוא ייטען אי אפשר לערוך — כדי לא לדרוס את מה שכבר כתוב.</span>
           <button type="button" className="rounded-xl bg-white px-4 py-2 font-semibold text-[#7a2e22] ring-1 ring-[#B56262]/40" onClick={load}>ניסיון נוסף</button>
         </div>
       )}
       {copyMsg && <div className="rounded-2xl bg-[#FDF0CC] p-3 text-[15px]" role="status">{copyMsg}</div>}
+      {templateMsg}
 
-      {/* שבוע */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 rounded-2xl bg-white p-1 shadow-[0_1px_2px_rgba(63,47,45,0.06)]">
-          <button type="button" aria-label="שבוע קודם" className="h-10 w-10 rounded-xl text-lg hover:bg-[#E3ECE7]" onClick={() => setWeekOffset(w => w - 1)}>›</button>
-          <div className="min-w-[160px] px-2 text-center">
-            <div className="text-[15px] font-bold">{weekLabel || "שבוע"}</div>
-            <div className="text-xs text-[#3F2F2D]/60" dir="ltr">{shortDate(weekDates[0])}–{shortDate(weekDates[6])}</div>
+      {mode === "weeks" ? (
+        /* שבוע */
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-1 rounded-2xl bg-white p-1 shadow-[0_1px_2px_rgba(63,47,45,0.06)]">
+            <button type="button" aria-label="שבוע קודם" className="h-10 w-10 rounded-xl text-lg hover:bg-[#E3ECE7]" onClick={() => { setTplMsg(""); setWeekOffset(w => w - 1); }}>›</button>
+            <div className="min-w-[160px] px-2 text-center">
+              <div className="text-[15px] font-bold">{weekLabel || "שבוע"}</div>
+              <div className="text-xs text-[#3F2F2D]/60" dir="ltr">{weekRange}</div>
+            </div>
+            <button type="button" aria-label="שבוע הבא" className="h-10 w-10 rounded-xl text-lg hover:bg-[#E3ECE7]" onClick={() => { setTplMsg(""); setWeekOffset(w => w + 1); }}>‹</button>
           </div>
-          <button type="button" aria-label="שבוע הבא" className="h-10 w-10 rounded-xl text-lg hover:bg-[#E3ECE7]" onClick={() => setWeekOffset(w => w + 1)}>‹</button>
+          <div className="flex flex-wrap items-center gap-3">
+            <SaveChip state={save} />
+            {/* התפריט של השבוע שמוצג על דף A4: הדפסה, הורדה, שליחה בוואטסאפ ובמייל (אחרי שמה שנכתב נשמר) */}
+            {save === "saving" || weekEmpty || loading ? (
+              <span className={btnGhost + " cursor-not-allowed opacity-50"} aria-disabled="true"
+                title={save === "saving" ? "רגע — שומר את מה שנכתב" : "אין עדיין תפריט לשבוע הזה"}>הדפסה ושליחה</span>
+            ) : (
+              <a className={btnGhost} href={`/print/menu?week=${weekStart}`} target="_blank" rel="noopener">הדפסה ושליחה</a>
+            )}
+            <button type="button" className={btnGhost} disabled={loading || loadFailed} aria-expanded={tplPanel}
+              onClick={() => { setTplMsg(""); setFwdOpen(false); if (!tplPanel) refreshTemplates(); setTplPanel(o => !o); }}>
+              תפריט קבוע
+            </button>
+            <button type="button" className={btnGhost} onClick={toggleForward} disabled={loading || loadFailed || weekEmpty} aria-expanded={fwdOpen}>
+              שכפול לשבועות הבאים
+            </button>
+            {copyAsk ? (
+              <span className="flex items-center gap-2 text-sm">
+                {weekEmpty ? "להעתיק את התפריט של השבוע הקודם?" : "זה יחליף את מה שכבר כתוב. להמשיך?"}
+                <button type="button" className="rounded-xl bg-[#5A826F] px-3 py-2 font-semibold text-white" onClick={copyPreviousWeek}>כן, להעתיק</button>
+                <button type="button" className={btnGhost + " !py-2"} onClick={() => setCopyAsk(false)}>לא</button>
+              </span>
+            ) : (
+              <button type="button" className={btnGhost} onClick={() => { setCopyMsg(""); setCopyAsk(true); }} disabled={loading || loadFailed}>העתקה מהשבוע הקודם</button>
+            )}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <SaveChip state={save} />
-          {/* התפריט של השבוע שמוצג על דף A4: הדפסה, הורדה, שליחה בוואטסאפ ובמייל (אחרי שמה שנכתב נשמר) */}
-          {save === "saving" || weekEmpty || loading ? (
-            <span className={btnGhost + " cursor-not-allowed opacity-50"} aria-disabled="true"
-              title={save === "saving" ? "רגע — שומר את מה שנכתב" : "אין עדיין תפריט לשבוע הזה"}>הדפסה ושליחה</span>
-          ) : (
-            <a className={btnGhost} href={`/print/menu?week=${weekStart}`} target="_blank" rel="noopener">הדפסה ושליחה</a>
-          )}
-          <button type="button" className={btnGhost} onClick={() => { setFwdOpen(o => !o); setFwdMsg(""); setFwdSel([]); }} disabled={loading || loadFailed || weekEmpty} aria-expanded={fwdOpen}>
-            שכפול לשבועות הבאים
-          </button>
-          {copyAsk ? (
-            <span className="flex items-center gap-2 text-sm">
-              {weekEmpty ? "להעתיק את התפריט של השבוע הקודם?" : "זה יחליף את מה שכבר כתוב. להמשיך?"}
-              <button type="button" className="rounded-xl bg-[#5A826F] px-3 py-2 font-semibold text-white" onClick={copyPreviousWeek}>כן, להעתיק</button>
-              <button type="button" className={btnGhost + " !py-2"} onClick={() => setCopyAsk(false)}>לא</button>
-            </span>
-          ) : (
-            <button type="button" className={btnGhost} onClick={() => { setCopyMsg(""); setCopyAsk(true); }} disabled={loading || loadFailed}>העתקה מהשבוע הקודם</button>
-          )}
-        </div>
-      </div>
+      ) : (
+        /* תפריטים קבועים */
+        <>
+          {templateTabs}
+          <TemplateHeader slot={tpl as number} name={texts[NAME_KEY] ?? ""} placeholder={defaultTemplateName(tpl as number)}
+            canDuplicate={!loading && !loadFailed && !weekEmpty} busy={tplBusy || loading} saveChip={<SaveChip state={save} />}
+            onName={value => change(TEMPLATE_NAME_DAY, MENU_NOTES, value)} onDuplicate={toggleForward} onDelete={() => deleteTemplate(tpl as number)} />
+        </>
+      )}
+
+      {tplPanel && mode === "weeks" && (
+        <WeekTemplatePanel templates={templates} failed={tplFailed} weekRange={weekRange} weekEmpty={weekEmpty} busy={tplBusy || loading}
+          onFill={fillFromTemplate} onSaveNew={name => saveWeekAsTemplate("new", name)} onReplace={slot => saveWeekAsTemplate(slot)}
+          onManage={openTemplates} onRetry={refreshTemplates} onClose={() => setTplPanel(false)} />
+      )}
 
       {fwdOpen && (
         <section className="rounded-2xl border border-[#5A826F]/30 bg-white p-4 shadow-[0_1px_2px_rgba(63,47,45,0.06)] sm:p-5">
-          <h2 className="text-lg font-bold">שכפול התפריט לשבועות הבאים</h2>
+          <h2 className="text-lg font-bold">{editingTemplate ? "שכפול התפריט הקבוע לשבועות" : "שכפול התפריט לשבועות הבאים"}</h2>
           <p className="mt-1 text-sm text-[#3F2F2D]/65">
-            בוחרים את השבועות שיקבלו את התפריט של <span dir="ltr">{shortDate(weekDates[0])}–{shortDate(weekDates[6])}</span> (כמו שהוא, עם ההערות). שבועות שלא נבחרו לא משתנים. אחר כך אפשר לשנות כל שבוע בנפרד.
+            {editingTemplate ? (
+              <>בוחרים את השבועות שיקבלו את התפריט הקבוע ״{templateName}״ (כמו שהוא, עם ההערות). שבועות שלא נבחרו לא משתנים. אחר כך אפשר לשנות כל שבוע בנפרד — התפריט הקבוע לא משתנה.</>
+            ) : (
+              <>בוחרים את השבועות שיקבלו את התפריט של <span dir="ltr">{weekRange}</span> (כמו שהוא, עם ההערות). שבועות שלא נבחרו לא משתנים. אחר כך אפשר לשנות כל שבוע בנפרד.</>
+            )}
           </p>
 
           {!fwdWeeks ? (
@@ -326,6 +526,10 @@ export default function MenuEditor() {
               <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4" aria-label="השבועות לבחירה">
                 {fwdWeeks.map((w, i) => {
                   const on = fwdSel.includes(w.week);
+                  // משבוע רגיל הרשימה מתחילה בשבוע שאחריו; מתפריט קבוע — בשבוע הנוכחי
+                  const when = editingTemplate
+                    ? (i === 0 ? "השבוע" : i === 1 ? "שבוע הבא" : `בעוד ${i} שבועות`)
+                    : (i === 0 ? "שבוע הבא" : `בעוד ${i + 1} שבועות`);
                   return (
                     <li key={w.week}>
                       <label className={"flex cursor-pointer items-start gap-2 rounded-xl border px-3 py-2 text-sm transition-colors " +
@@ -334,7 +538,7 @@ export default function MenuEditor() {
                         <span className="min-w-0">
                           <span dir="ltr" className="block font-bold">{shortDate(w.week)}–{shortDate(addDaysISO(w.week, 6))}</span>
                           <span className={"block text-xs " + (w.has && on ? "font-semibold text-[#8a5a00]" : "text-[#3F2F2D]/55")}>
-                            {i === 0 ? "שבוע הבא" : `בעוד ${i + 1} שבועות`}
+                            {when}
                             {w.has ? (on ? " · התפריט שיש בו יוחלף" : " · כבר יש תפריט") : ""}
                           </span>
                         </span>
@@ -382,7 +586,8 @@ export default function MenuEditor() {
             <button key={i} type="button" role="tab" aria-selected={on} onClick={() => setDay(i)}
               className={"rounded-2xl px-1 py-2.5 text-center transition-colors " + (on ? "bg-[#3F2F2D] text-[#F6F2EE]" : "bg-white hover:bg-[#E3ECE7]") + (i === todayIndex && !on ? " ring-2 ring-[#FAB822]" : "")}>
               <div className="text-[15px] font-bold sm:text-base">{name}</div>
-              <div className={"text-xs " + (on ? "text-[#F6F2EE]/70" : "text-[#3F2F2D]/55")}>{shortDate(weekDates[i])}</div>
+              {/* לתפריט קבוע אין תאריכים — רק ימי השבוע */}
+              {!editingTemplate && <div className={"text-xs " + (on ? "text-[#F6F2EE]/70" : "text-[#3F2F2D]/55")}>{shortDate(weekDates[i])}</div>}
               <div className="mt-1.5 flex justify-center gap-0.5" aria-label={`${n} מתוך ${MEALS.length} ארוחות`}>
                 {MEALS.map(m => <span key={m} title={MEAL_LABELS[m]} className={"h-1.5 w-1.5 rounded-full " + ((texts[key(i, m)] ?? "").trim() ? (on ? "bg-[#FAB822]" : "bg-[#5A826F]") : on ? "bg-[#F6F2EE]/25" : "bg-[#3F2F2D]/15")} />)}
               </div>

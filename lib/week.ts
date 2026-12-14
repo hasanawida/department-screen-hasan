@@ -511,10 +511,15 @@ export function autoAfternoonSlot(acts: BoardActivity[]): GridSlot | null {
   return { start: Math.min(...pm.map(r => r.s)), end: Math.max(...pm.map(r => r.e)) };
 }
 
-/** לאיזו שורה שייכת פעילות: השורה שהכי חופפת לזמן שלה (בתיקו — זו שהפעילות מתחילה בה) */
+/**
+ * לאיזו שורה שייכת פעילות: השורה שבה היא מתחילה (פעילות של 09:45 — בשורה 09:15–10:00, גם אם רובה בשורה הבאה).
+ * פעילות שמתחילה מחוץ לכל השורות — בשורה שהכי חופפת לזמן שלה, ואם אין — בקרובה ביותר.
+ */
 export function slotIndexFor(a: BoardActivity, slots: GridSlot[]): number {
   if (!slots.length) return -1;
   const { s, e } = actRange(a);
+  const startsIn = slots.findIndex(slot => s >= slot.start && s < slot.end);
+  if (startsIn >= 0) return startsIn;
   let best = -1, bestOverlap = 0;
   slots.forEach((slot, i) => {
     const overlap = Math.min(e, slot.end) - Math.max(s, slot.start);

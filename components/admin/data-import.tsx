@@ -6,6 +6,7 @@
 // - נושא שבוע שכבר מופיע (מהתוכנית השנתית או משינוי למחלקה) לא נשמר שוב.
 // - תפריט: זהה לאחד התפריטים הקבועים — משוכפל ממנו; יש הבדל — נכתב מהקובץ, כתפריט חד-פעמי לשבוע.
 //   התפריטים הקבועים עצמם לא משתנים.
+// - תוכנית נושאים שנתית: נושא לכל שבוע. נושא שכבר היה בתוכנית (בשנה קודמת) מקבל את אותה תמונה.
 
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -24,6 +25,8 @@ type ImportFile = {
   activities?: ImportActivity[];
   topics?: Array<{ dept: string; week: string; title: string }>;
   menu?: { week: string; days: Record<string, Partial<Record<Meal, string[]>>>; notes?: string[] };
+  /** תוכנית הנושאים השנתית (לכל המחלקות) */
+  annualTopics?: Array<{ week: string; title: string; description?: string | null }>;
 };
 
 type Dept = { id: string; name: string; code: string };
@@ -32,6 +35,11 @@ type Row = {
   activity_date: string | null; is_recurring: boolean | null; is_active: boolean | null; skip_dates: string[] | null;
 };
 type MenuRowDb = { week_start: string; day_index: number; meal: string; items: string | null };
+type PlanRow = { week_start: string; title: string; description: string | null; image_url: string | null };
+type AnnualPlan = {
+  week: string; title: string; description: string | null; current: PlanRow | null;
+  image: string | null; imageFrom: string | null; action: "skip" | "insert" | "update";
+};
 
 const DAY_NAMES = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
 const MEAL_NAMES: Record<Meal, string> = { wake: "השכמה", breakfast: "בוקר", snack_am: "עשר", lunch: "צהריים", snack_pm: "ארבע", dinner: "ערב" };
@@ -45,6 +53,9 @@ const shortD = (iso: string) => `${Number(iso.slice(8, 10))}.${Number(iso.slice(
 
 /** תוכן תא בתפריט להשוואה */
 const cellKey = (lines: string[] | undefined) => (lines ?? []).map(norm).filter(Boolean).join("\n");
+/** נושא להשוואה (לתמונה מהתוכנית הקודמת): בלי גרשיים ובלי "חג" בהתחלה */
+const topicKey = (s: string) => norm(s).replace(/["']/g, "").replace(/^חג\s+/, "");
+const fullD = (iso: string) => `${Number(iso.slice(8, 10))}.${Number(iso.slice(5, 7))}.${iso.slice(2, 4)}`;
 
 type ActPlan = ImportActivity & { status: "new" | "exists"; why?: string };
 type TopicPlan = { dept: string; week: string; title: string; current: string | null; action: "skip" | "insert" | "update"; overrideId?: string };
@@ -66,6 +77,7 @@ export default function DataImport() {
   const [acts, setActs] = useState<ActPlan[]>([]);
   const [topics, setTopics] = useState<TopicPlan[]>([]);
   const [menu, setMenu] = useState<MenuPlan | null>(null);
+  const [annual, setAnnual] = useState<AnnualPlan[]>([]);
   const [templateRows, setTemplateRows] = useState<MenuRowDb[]>([]);
   const [instructors, setInstructors] = useState<string[]>([]);
   const [error, setError] = useState("");
@@ -168,8 +180,37 @@ export default function DataImport() {
         };
       }
 
+      // תוכנית הנושאים השנתית: מה כבר כתוב בכל שבוע, ואיזו תמונה הייתה לאותו נושא קודם
+      const annualPlans: AnnualPlan[] = [];
+      if (f.annualTopics?.length) {
+        const all: PlanRow[] = [];
+        for (let from = 0; ; from += 1000) {
+          const { data, error: pe } = await supabase.from("annual_topics").select("week_start, title, description, image_url").order("week_start").range(from, from + 999);
+          if (pe) throw new Error("התוכנית השנתית לא נטענה: " + pe.message);
+          all.push(...((data ?? []) as PlanRow[]));
+          if (!data || data.length < 1000) break;
+        }
+        const byWeek = new Map(all.map(r => [r.week_start, r]));
+        // אותו נושא — אותה תמונה (מהשבוע האחרון שבו הנושא הופיע עם תמונה)
+        const imageByTopic = new Map<string, { url: string; week: string }>();
+        for (const r of all) if (r.image_url && String(r.title ?? "").trim()) imageByTopic.set(topicKey(r.title), { url: r.image_url, week: r.week_start });
+        for (const t of f.annualTopics) {
+          const week = weekStartISO(t.week);
+          const title = t.title.trim();
+          const description = t.description?.trim() || null;
+          const current = byWeek.get(week) ?? null;
+          const sameTitle = !!current && topicKey(current.title) === topicKey(title);
+          const found = imageByTopic.get(topicKey(title)) ?? null;
+          const keep = sameTitle && current?.image_url ? current.image_url : null;
+          const image = keep ?? found?.url ?? null;
+          const action: AnnualPlan["action"] = sameTitle && (current!.description ?? null) === description && (keep || !found) ? "skip" : current ? "update" : "insert";
+          annualPlans.push({ week, title, description, current, image, imageFrom: keep ? week : found?.week ?? null, action });
+        }
+      }
+
       if (!alive) return;
       setFile(f);
+      setAnnual(annualPlans);
       setDepts(all);
       setInstructors(names);
       setActs(plans);
@@ -217,7 +258,21 @@ export default function DataImport() {
         const { error: e } = await insertActivities(supabase, rows.slice(i, i + 50));
         if (e) throw new Error("הפעילויות לא נשמרו: " + e.message);
       }
-      say(`נוספו ${rows.length} פעילויות` + (acts.length - rows.length ? ` (${acts.length - rows.length} כבר היו בלוח)` : ""));
+      if (acts.length) say(`נוספו ${rows.length} פעילויות` + (acts.length - rows.length ? ` (${acts.length - rows.length} כבר היו בלוח)` : ""));
+
+      // תוכנית הנושאים השנתית
+      if (annual.length) {
+        const now = new Date().toISOString();
+        const save = annual.filter(a => a.action !== "skip")
+          .map(a => ({ week_start: a.week, title: a.title, description: a.description, image_url: a.image, updated_at: now }));
+        for (let i = 0; i < save.length; i += 100) {
+          const { error: e } = await supabase.from("annual_topics").upsert(save.slice(i, i + 100), { onConflict: "week_start" });
+          if (e) throw new Error("תוכנית הנושאים לא נשמרה: " + e.message);
+        }
+        const ins = annual.filter(a => a.action === "insert").length, upd = annual.filter(a => a.action === "update").length;
+        say(`תוכנית הנושאים: ${ins} שבועות נוספו` + (upd ? `, ${upd} עודכנו` : "") + (annual.length - ins - upd ? `, ${annual.length - ins - upd} כבר היו` : "")
+          + ` · ${annual.filter(a => a.image).length} עם תמונה`);
+      }
 
       // נושאי שבוע
       for (const t of topics) {
@@ -289,16 +344,16 @@ export default function DataImport() {
     <main className="mx-auto max-w-4xl space-y-6 p-6 text-[#3F2F2D]" dir="rtl">
       <h1 className="text-2xl font-extrabold">ייבוא: {file.title ?? fileName}</h1>
 
-      <section className="rounded-2xl bg-white p-5">
+      {(file.departments ?? []).length > 0 && <section className="rounded-2xl bg-white p-5">
         <h2 className="mb-2 text-lg font-bold">מחלקות</h2>
         <ul className="space-y-1">
           {(file.departments ?? []).map(d => (
             <li key={d.code}>{d.name} (קוד {d.code}) — {byCode.has(d.code) ? "קיימת" : "תיווצר"}</li>
           ))}
         </ul>
-      </section>
+      </section>}
 
-      <section className="rounded-2xl bg-white p-5">
+      {acts.length > 0 && <section className="rounded-2xl bg-white p-5">
         <h2 className="mb-2 text-lg font-bold">פעילויות: {newActs.length} חדשות, {acts.length - newActs.length} כבר בלוח</h2>
         {Array.from(byDeptWeek.entries()).map(([k, list]) => {
           const [code, week] = k.split("|");
@@ -317,7 +372,33 @@ export default function DataImport() {
             </div>
           );
         })}
-      </section>
+      </section>}
+
+      {annual.length > 0 && (
+        <section className="rounded-2xl bg-white p-5">
+          <h2 className="mb-1 text-lg font-bold">
+            תוכנית הנושאים: {annual.filter(a => a.action === "insert").length} חדשים
+            {annual.some(a => a.action === "update") && `, ${annual.filter(a => a.action === "update").length} יוחלפו`}
+            {annual.some(a => a.action === "skip") && `, ${annual.filter(a => a.action === "skip").length} כבר בתוכנית`}
+          </h2>
+          <p className="mb-3 text-sm text-[#3F2F2D]/65">{annual.filter(a => a.image).length} עם תמונה של אותו נושא מהתוכנית הקודמת · {annual.filter(a => !a.image).length} בלי תמונה</p>
+          <ul className="space-y-1.5 text-[15px]">
+            {annual.map(a => (
+              <li key={a.week} className={"flex items-center gap-2 " + (a.action === "skip" ? "text-[#3F2F2D]/45" : "")}>
+                {a.image ? <img src={a.image} alt="" className="h-8 w-8 shrink-0 rounded-md object-cover" /> : <span className="h-8 w-8 shrink-0 rounded-md bg-[#F6F2EE]" />}
+                <span className="w-20 shrink-0 tabular-nums" dir="ltr">{fullD(a.week)}</span>
+                <span>
+                  <b>{a.title}</b>
+                  {a.description ? ` · ${a.description}` : ""}
+                  {a.action === "update" && a.current ? ` (במקום: ${a.current.title})` : ""}
+                  {a.action === "skip" ? " — כבר בתוכנית" : ""}
+                  {!a.image ? " — בלי תמונה" : a.imageFrom && a.imageFrom !== a.week ? ` — התמונה מ-${fullD(a.imageFrom)}` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {topics.length > 0 && (
         <section className="rounded-2xl bg-white p-5">

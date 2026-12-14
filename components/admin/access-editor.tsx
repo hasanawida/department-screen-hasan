@@ -12,7 +12,7 @@ function Chip({ on, label, onToggle }: { on: boolean; label: string; onToggle: (
   return (
     <label className={"inline-flex cursor-pointer select-none items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors " +
       (on ? "border-[#5A826F] bg-[#E3ECE7] font-semibold text-[#375044]" : "border-[#3F2F2D]/15 bg-white hover:bg-[#F6F2EE]")}>
-      <input type="checkbox" checked={on} onChange={onToggle} className="h-4 w-4 accent-[#5A826F]" />
+      <input type="checkbox" checked={on} onChange={onToggle} aria-label={label} className="h-4 w-4 accent-[#5A826F]" />
       {label}
     </label>
   )

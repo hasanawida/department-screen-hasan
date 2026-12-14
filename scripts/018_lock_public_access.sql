@@ -138,21 +138,31 @@ exception when insufficient_privilege then
   raise notice 'לא היה אפשר לשנות את ההרשאות של האחסון: %', sqlerrm;
 end $$;
 
+-- רק תמונות ו-PDF, עד 20MB לקובץ (כמו בקובץ 016, למקרה שהוא לא הורץ)
+do $$
+begin
+  update storage.buckets
+  set file_size_limit = 20971520, allowed_mime_types = array['image/*', 'application/pdf']
+  where id = 'department-media';
+exception when insufficient_privilege then
+  raise notice 'לא היה אפשר להגביל את סוגי הקבצים באחסון: %', sqlerrm;
+end $$;
+
 notify pgrst, 'reload schema';
 
 -- ── בדיקה: מה מותר עכשיו בלי התחברות ─────────────────────────────────────────────────────
 select 'קריאה בלי התחברות' as "בדיקה",
        string_agg(tablename, ', ' order by tablename) as "תוצאה"
 from pg_tables
-where schemaname = 'public' and has_table_privilege('anon', format('public.%I', tablename), 'SELECT')
+where schemaname = 'public' and has_table_privilege('anon', format('%I.%I', schemaname, tablename), 'SELECT')
 union all
 select 'כתיבה בלי התחברות',
        coalesce(string_agg(tablename, ', ' order by tablename), 'אין — תקין')
 from pg_tables
 where schemaname = 'public'
-  and (has_table_privilege('anon', format('public.%I', tablename), 'INSERT')
-       or has_any_column_privilege('anon', format('public.%I', tablename), 'UPDATE')
-       or has_table_privilege('anon', format('public.%I', tablename), 'DELETE'))
+  and (has_table_privilege('anon', format('%I.%I', schemaname, tablename), 'INSERT')
+       or has_any_column_privilege('anon', format('%I.%I', schemaname, tablename), 'UPDATE')
+       or has_table_privilege('anon', format('%I.%I', schemaname, tablename), 'DELETE'))
 union all
 select 'מחלקות בלי התחברות',
        case when has_column_privilege('anon', 'public.departments', 'view_token', 'SELECT') then 'הקישור הסודי גלוי — לא תקין'

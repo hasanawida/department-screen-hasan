@@ -4,6 +4,7 @@ import Link from "next/link"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { CalendarDays, CalendarRange, ExternalLink, HeartPulse, Settings2, UtensilsCrossed } from "lucide-react"
 import { activitiesByDay, addDaysISO, israelDateISO, israelTimeHM, weekStartISO, type ActivityRow } from "@/lib/week"
+import { FULL_ACCESS, SECTIONS, canSection, filterDepts, type AdminAccess } from "@/lib/admin-access"
 
 type Dept = { id: string; name: string; code: string | null; color: string | null }
 
@@ -15,7 +16,7 @@ function greeting(hm: string) {
   return "לילה טוב"
 }
 
-export async function Dashboard({ supabase, email }: { supabase: SupabaseClient; email: string }) {
+export async function Dashboard({ supabase, email, access = FULL_ACCESS, denied = false }: { supabase: SupabaseClient; email: string; access?: AdminAccess; denied?: boolean }) {
   const today = israelDateISO()
   const ws = weekStartISO(today)
 
@@ -26,7 +27,13 @@ export async function Dashboard({ supabase, email }: { supabase: SupabaseClient;
     supabase.from("physio_appointments").select("id").eq("appt_date", today),
   ])
 
-  const departments = (depts.data ?? []) as Dept[]
+  // מנהל שהוגבל למחלקות מסוימות רואה רק אותן
+  const departments = filterDepts(access, (depts.data ?? []) as Dept[])
+  const can = {
+    calendar: canSection(access, "calendar"), menu: canSection(access, "menu"), physio: canSection(access, "physio"),
+    weekly: canSection(access, "weekly"), display: canSection(access, "display"),
+  }
+  const statusCards = [can.calendar, can.menu, can.physio].filter(Boolean).length
   const rows = (acts.data ?? []) as (ActivityRow & { department_id: string; source?: string })[]
   const perDept = new Map<string, { total: number }>()
   for (const d of departments) {
@@ -58,27 +65,48 @@ export async function Dashboard({ supabase, email }: { supabase: SupabaseClient;
         <p className="mt-1 text-[15px] text-[#3F2F2D]/65">{dateText}. כאן רואים מה מוצג עכשיו בכל מסך, ומשם נכנסים לעריכה.</p>
       </header>
 
-      {/* מצב השבוע */}
-      <section aria-label="מצב התוכן" className="mb-8 grid gap-4 md:grid-cols-3">
-        <StatusCard href="/admin/calendar" icon={<CalendarRange className="h-5 w-5" />} title="יומן"
-          tone={eventsThisWeek ? "ok" : "idle"}
-          text={eventsThisWeek ? `${eventsThisWeek === 1 ? "אירוע אחד" : eventsThisWeek + " אירועים"} ביומן השבוע.` : "אין אירועים מיוחדים השבוע. מה שמוסיפים ביומן מופיע לבד בלוחות."} />
-        <StatusCard href="/admin/menu" icon={<UtensilsCrossed className="h-5 w-5" />} title="תפריט השבוע"
-          tone={menus.error ? "idle" : menuDays === 7 ? "ok" : menuDays ? "warn" : "idle"}
-          text={menus.error ? "צריך להריץ את עדכון מסד הנתונים" : menuDays === 7 ? "כל ימי השבוע מלאים." : menuDays ? `${menuDays} מתוך 7 ימים מלאים.` : "עוד לא נכתב תפריט לשבוע הזה."} />
-        <StatusCard href="/admin/physio" icon={<HeartPulse className="h-5 w-5" />} title="פיזיותרפיה היום"
-          tone={physioToday ? "ok" : "idle"}
-          text={physioToday === null ? "צריך להריץ את עדכון מסד הנתונים" : physioToday ? `${physioToday} דיירים מוזמנים לטיפול.` : "אין טיפולים מתוכננים להיום."} />
-      </section>
+      {denied && (
+        <p role="alert" className="mb-6 rounded-2xl bg-[#FDF0CC] px-5 py-3 text-[15px] font-medium">
+          אין לך הרשאה לעמוד שניסית לפתוח. אפשר לבקש ממנהל עם גישה מלאה להוסיף אותו, בעמוד ״מנהלי מערכת״.
+        </p>
+      )}
+      {!access.full && !access.sections.length && (
+        <p className="mb-6 rounded-2xl bg-white px-5 py-4 text-[15px]">
+          עוד לא נבחרו לך חלקים במערכת. מנהל עם גישה מלאה מוסיף אותם בעמוד ״מנהלי מערכת״.
+        </p>
+      )}
+      {/* מנהל עם גישה חלקית: קיצור דרך לחלקים שלו */}
+      {!access.full && access.sections.length > 0 && (
+        <nav aria-label="החלקים שלך" className="mb-6 flex flex-wrap gap-2">
+          {SECTIONS.filter(s => canSection(access, s.key)).map(s => (
+            <Link key={s.key} href={s.href} className="rounded-full bg-white px-4 py-2 text-sm font-semibold shadow-[0_1px_2px_rgba(63,47,45,0.06)] hover:bg-[#E3ECE7]">{s.label}</Link>
+          ))}
+        </nav>
+      )}
 
-      {/* מסכים */}
-      <section aria-labelledby="screens-title">
+      {/* מצב השבוע */}
+      {statusCards > 0 && <section aria-label="מצב התוכן" className="mb-8 grid gap-4 md:grid-cols-3">
+        {can.calendar && <StatusCard href="/admin/calendar" icon={<CalendarRange className="h-5 w-5" />} title="יומן"
+          tone={eventsThisWeek ? "ok" : "idle"}
+          text={eventsThisWeek ? `${eventsThisWeek === 1 ? "אירוע אחד" : eventsThisWeek + " אירועים"} ביומן השבוע.` : "אין אירועים מיוחדים השבוע. מה שמוסיפים ביומן מופיע לבד בלוחות."} />}
+        {can.menu && <StatusCard href="/admin/menu" icon={<UtensilsCrossed className="h-5 w-5" />} title="תפריט השבוע"
+          tone={menus.error ? "idle" : menuDays === 7 ? "ok" : menuDays ? "warn" : "idle"}
+          text={menus.error ? "צריך להריץ את עדכון מסד הנתונים" : menuDays === 7 ? "כל ימי השבוע מלאים." : menuDays ? `${menuDays} מתוך 7 ימים מלאים.` : "עוד לא נכתב תפריט לשבוע הזה."} />}
+        {can.physio && <StatusCard href="/admin/physio" icon={<HeartPulse className="h-5 w-5" />} title="פיזיותרפיה היום"
+          tone={physioToday ? "ok" : "idle"}
+          text={physioToday === null ? "צריך להריץ את עדכון מסד הנתונים" : physioToday ? `${physioToday} דיירים מוזמנים לטיפול.` : "אין טיפולים מתוכננים להיום."} />}
+      </section>}
+
+      {/* מסכים — למי שעורך לוחות או מסכים */}
+      {(can.weekly || can.display) && <section aria-labelledby="screens-title">
         <div className="mb-3 flex items-baseline justify-between gap-3">
           <h2 id="screens-title" className="text-xl font-bold">המסכים במחלקות</h2>
-          <Link href="/physio" target="_blank" className="text-sm font-semibold text-[#5A826F] hover:underline">מסך הפיזיותרפיה</Link>
+          {can.physio && <Link href="/physio" target="_blank" className="text-sm font-semibold text-[#5A826F] hover:underline">מסך הפיזיותרפיה</Link>}
         </div>
         {departments.length === 0 ? (
-          <div className="rounded-2xl bg-white p-6 text-[15px]">עוד אין מחלקות. <Link href="/admin/departments" className="font-semibold text-[#5A826F] underline">מוסיפים מחלקה</Link> ומשם מקבלים קישור למסך.</div>
+          access.departments === null
+            ? <div className="rounded-2xl bg-white p-6 text-[15px]">עוד אין מחלקות. <Link href="/admin/departments" className="font-semibold text-[#5A826F] underline">מוסיפים מחלקה</Link> ומשם מקבלים קישור למסך.</div>
+            : <div className="rounded-2xl bg-white p-6 text-[15px]">עוד לא נבחרו לך מחלקות. מנהל עם גישה מלאה מוסיף אותן בעמוד ״מנהלי מערכת״.</div>
         ) : (
           <ul className="grid gap-3 md:grid-cols-2">
             {departments.map(d => {
@@ -96,22 +124,22 @@ export async function Dashboard({ supabase, email }: { supabase: SupabaseClient;
                     </div>
                   </div>
                   <div className="mt-4 flex flex-wrap gap-2">
-                    <Link href={`/admin/weekly?dept=${code}`} className="inline-flex items-center gap-2 rounded-xl bg-[#3F2F2D] px-3.5 py-2 text-sm font-semibold text-[#F6F2EE] hover:bg-[#3F2F2D]/90">
+                    {can.weekly && <Link href={`/admin/weekly?dept=${code}`} className="inline-flex items-center gap-2 rounded-xl bg-[#3F2F2D] px-3.5 py-2 text-sm font-semibold text-[#F6F2EE] hover:bg-[#3F2F2D]/90">
                       <CalendarDays className="h-4 w-4" /> עריכת הלוח
-                    </Link>
+                    </Link>}
                     <Link href={`/display/${code}?preview=1`} target="_blank" className="inline-flex items-center gap-2 rounded-xl border border-[#3F2F2D]/15 px-3.5 py-2 text-sm font-semibold hover:bg-[#E3ECE7]">
                       <ExternalLink className="h-4 w-4" /> פתיחת המסך
                     </Link>
-                    <Link href={`/admin/display-settings/${code}`} className="inline-flex items-center gap-2 rounded-xl border border-[#3F2F2D]/15 px-3.5 py-2 text-sm font-semibold hover:bg-[#E3ECE7]">
+                    {can.display && <Link href={`/admin/display-settings/${code}`} className="inline-flex items-center gap-2 rounded-xl border border-[#3F2F2D]/15 px-3.5 py-2 text-sm font-semibold hover:bg-[#E3ECE7]">
                       <Settings2 className="h-4 w-4" /> הגדרות ומודעה
-                    </Link>
+                    </Link>}
                   </div>
                 </li>
               )
             })}
           </ul>
         )}
-      </section>
+      </section>}
     </div>
   )
 }

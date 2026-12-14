@@ -10,6 +10,7 @@ import {
 } from "lucide-react"
 import { EshkolotLogo } from "@/components/orientation/eshkolot-logo"
 import { cn } from "@/lib/utils"
+import { FULL_ACCESS, canOpen, type AdminAccess } from "@/lib/admin-access"
 
 type Item = { href: string; label: string; icon: React.ComponentType<{ className?: string }> }
 
@@ -53,7 +54,7 @@ const GROUPS: { title?: string; items: Item[] }[] = [
   },
 ]
 
-export function AdminSidebar({ userEmail }: { userEmail: string }) {
+export function AdminSidebar({ userEmail, access = FULL_ACCESS }: { userEmail: string; access?: AdminAccess }) {
   const pathname = usePathname()
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -67,9 +68,12 @@ export function AdminSidebar({ userEmail }: { userEmail: string }) {
 
   const isActive = (href: string) => pathname === href || (href !== "/admin" && pathname.startsWith(href + "/")) || (href !== "/admin" && pathname === href)
 
+  // רק מה שמותר למנהל הזה (מנהל עם גישה חלקית לא רואה את שאר החלקים)
+  const groups = GROUPS.map(g => ({ ...g, items: g.items.filter(item => canOpen(access, item.href)) })).filter(g => g.items.length)
+
   const nav = (
     <nav className="flex-1 overflow-y-auto px-3 pb-4" aria-label="ניהול">
-      {GROUPS.map((g, gi) => (
+      {groups.map((g, gi) => (
         <div key={gi} className={gi ? "mt-4" : "mt-1"}>
           {g.title && <div className="mb-1.5 px-3 text-[13px] font-semibold text-[#5A826F]">{g.title}</div>}
           <ul className="space-y-0.5">

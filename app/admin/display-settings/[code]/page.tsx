@@ -16,6 +16,8 @@ import { refreshDepartmentScreens, removeStoredFile, uploadImage } from "@/lib/s
 import { patchDisplaySettings } from "@/lib/display-settings-db";
 import DepartmentDisplay from "@/components/display/department-display";
 import { ScreenFrame, usePreviewCu } from "@/components/admin/brand-ui";
+import { useAdminAccess } from "@/components/admin/access-context";
+import { filterDepts } from "@/lib/admin-access";
 import {
   NOTICE_MAX_IMAGES, displaySettings, israelDateISO, weekDatesISO, weekStartISO, weeklyBoardSettings, type NoticeContent,
 } from "@/lib/week";
@@ -72,6 +74,9 @@ export default function DisplaySettingsPage({ params }: { params: { code: string
   // קוד עם תווים מיוחדים מגיע מקודד בכתובת
   const code = useMemo(() => { try { return decodeURIComponent(params.code); } catch { return params.code; } }, [params.code]);
   const supabase = useMemo(() => createClient(), []);
+  // מנהל שהוגבל למחלקות מסוימות: "בכל המחלקות" — רק בשלו
+  const access = useAdminAccess();
+  const allDeptsText = access.departments ? "בכל המחלקות שלך" : "בכל המחלקות";
 
   const [deptId, setDeptId] = useState<string>("");
   const [deptName, setDeptName] = useState("");
@@ -292,7 +297,8 @@ export default function DisplaySettingsPage({ params }: { params: { code: string
     setCopyAllAsk(false);
     setNoticeBusy(true);
     const clean: NoticeContent = { title: String(notice.title ?? "").trim(), text: String(notice.text ?? "").trim(), images: noticeImgs.slice(0, NOTICE_MAX_IMAGES) };
-    const { data: depts, error: deptsError } = await supabase.from("departments").select("id");
+    const { data: allDepts, error: deptsError } = await supabase.from("departments").select("id");
+    const depts = filterDepts(access, (allDepts ?? []) as { id: string }[]);
     if (deptsError || !depts?.length) {
       setNoticeBusy(false);
       setNoticeMsg({ ok: false, text: "המודעה לא נשמרה: רשימת המחלקות לא נטענה. בדקו את החיבור ונסו שוב." });
@@ -459,12 +465,12 @@ export default function DisplaySettingsPage({ params }: { params: { code: string
                   </Button>
                   {copyAllAsk ? (
                     <span className="flex flex-wrap items-center gap-2 text-sm">
-                      להחליף את המודעה בכל המחלקות במודעה הזו?
-                      <Button size="sm" onClick={copyNoticeToAll} disabled={noticeBusy}>כן, לכל המחלקות</Button>
+                      להחליף את המודעה {allDeptsText} במודעה הזו?
+                      <Button size="sm" onClick={copyNoticeToAll} disabled={noticeBusy}>כן, {allDeptsText.replace("בכל", "לכל")}</Button>
                       <Button size="sm" variant="ghost" onClick={() => setCopyAllAsk(false)}>לא</Button>
                     </span>
                   ) : (
-                    <Button variant="outline" onClick={() => setCopyAllAsk(true)} disabled={noticeBusy || !hasNoticeContent}>גם בכל המחלקות</Button>
+                    <Button variant="outline" onClick={() => setCopyAllAsk(true)} disabled={noticeBusy || !hasNoticeContent}>גם {allDeptsText}</Button>
                   )}
                   {noticeDirty && !noticeBusy && <span className="text-sm text-amber-700">יש שינויים שלא נשמרו</span>}
                 </div>

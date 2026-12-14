@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
-import { createClient as createAdminClient } from "@supabase/supabase-js";
+import { requireFullAdmin, serviceClient } from "@/lib/admin-users-server";
 
 export async function POST(req: NextRequest) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const me = await requireFullAdmin();
+  if (!me.ok) return me.response;
+  const user = me.user;
 
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!serviceKey) {
+  const admin = serviceClient();
+  if (!admin) {
     return NextResponse.json({ error: "SUPABASE_SERVICE_ROLE_KEY לא מוגדר" }, { status: 500 });
   }
 
@@ -23,8 +22,6 @@ export async function POST(req: NextRequest) {
   if (user.email?.toLowerCase() === normalized) {
     return NextResponse.json({ error: "לא ניתן למחוק את עצמך" }, { status: 400 });
   }
-
-  const admin = createAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey);
 
   // הסר מטבלת admins (גורם לחסימה מיידית ב-middleware)
   const { error: delErr } = await admin.from("admins").delete().eq("email", normalized);

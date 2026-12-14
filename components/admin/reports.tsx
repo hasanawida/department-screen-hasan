@@ -14,6 +14,8 @@ import { DAY_NAMES, addDaysISO, dayIndexOf, israelDateISO, israelTimeHM, weekSta
 import { cleanName, nameKey } from "@/lib/participants";
 import { buildOccurrences, fetchAll, fullDate, loadAttendance, type Occurrence } from "@/lib/reports";
 import { REPORT_KINDS, type ReportKind } from "@/lib/report-kinds";
+import { useAdminAccess } from "@/components/admin/access-context";
+import { canSection, filterDepts, type SectionKey } from "@/lib/admin-access";
 
 type Dept = { id: string; name: string; code: string | null; color: string | null };
 type Resident = { id: string; name: string; room_number: string | null; department_id: string | null; is_active: boolean | null };
@@ -66,6 +68,11 @@ export default function Reports({ kind = "occupation" }: { kind?: ReportKind }) 
   const [physioView, setPhysioView] = useState<"byDay" | "byResident">("byDay");
 
   const [depts, setDepts] = useState<Dept[]>([]);
+  const [deptsLoaded, setDeptsLoaded] = useState(false);
+  // מנהל שהוגבל למחלקות מסוימות: רק הנוכחות שלהן, בלי "כל המחלקות"
+  const access = useAdminAccess();
+  const scoped = access.departments !== null;
+  const kinds = REPORT_KINDS.filter(k => canSection(access, ("report_" + k.kind) as SectionKey));
   const [residents, setResidents] = useState<Resident[]>([]);
   const [occ, setOcc] = useState<Occurrence[]>([]);
   const [physio, setPhysio] = useState<PhysioRow[]>([]);
@@ -74,8 +81,13 @@ export default function Reports({ kind = "occupation" }: { kind?: ReportKind }) 
   const [from, to] = range;
 
   useEffect(() => {
-    supabase.from("departments").select("id, name, code, color").order("name").then(({ data }) => setDepts((data ?? []) as Dept[]));
-  }, [supabase]);
+    supabase.from("departments").select("id, name, code, color").order("name").then(({ data }) => {
+      const list = filterDepts(access, (data ?? []) as Dept[]);
+      setDepts(list);
+      setDeptsLoaded(true);
+      if (scoped) setDeptId(cur => (cur && list.some(d => d.id === cur) ? cur : list[0]?.id ?? ""));
+    });
+  }, [supabase, access.departments?.join(","), scoped]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const choosePreset = (p: Preset) => {
     setPreset(p);
@@ -86,6 +98,12 @@ export default function Reports({ kind = "occupation" }: { kind?: ReportKind }) 
     if (!from || !to) return;
     // טווח הפוך: לא משאירים על המסך דוח של טווח אחר
     if (from > to) { setOcc([]); setPhysio([]); setError("תאריך ההתחלה מאוחר מתאריך הסיום."); return; }
+    // מנהל של מחלקות מסוימות: מחכים שתיבחר אחת מהן (אחרת היו נטענות כל המחלקות)
+    if (scoped && !deptId) {
+      setOcc([]); setPhysio([]); setResidents([]);
+      setError(deptsLoaded ? "עוד לא נבחרו לך מחלקות. מנהל עם גישה מלאה מוסיף אותן בעמוד ״מנהלי מערכת״." : "");
+      return;
+    }
     setLoading(true);
     setError("");
     try {
@@ -110,7 +128,7 @@ export default function Reports({ kind = "occupation" }: { kind?: ReportKind }) 
       setError("הדוח לא נטען: " + (e instanceof Error ? e.message : String(e)));
     }
     setLoading(false);
-  }, [supabase, tab, from, to, deptId, today, depts]);
+  }, [supabase, tab, from, to, deptId, today, depts, scoped, deptsLoaded]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -249,7 +267,7 @@ export default function Reports({ kind = "occupation" }: { kind?: ReportKind }) 
         {/* בחירות */}
         <section className="mb-5 space-y-4 rounded-2xl bg-white p-5 shadow-[0_1px_2px_rgba(63,47,45,0.06)] print:hidden">
           <nav className="flex flex-wrap gap-1 rounded-xl bg-[#F6F2EE] p-1 text-sm font-semibold sm:inline-flex" aria-label="תחום">
-            {REPORT_KINDS.map(k => (
+            {kinds.map(k => (
               <Link key={k.kind} href={`/admin/reports/${k.kind}`} aria-current={kind === k.kind ? "page" : undefined}
                 className={"rounded-lg px-4 py-2 " + (kind === k.kind ? "bg-white shadow-sm" : "text-[#3F2F2D]/60 hover:text-[#3F2F2D]")}>{k.label}</Link>
             ))}
@@ -276,7 +294,7 @@ export default function Reports({ kind = "occupation" }: { kind?: ReportKind }) 
             <label>
               <span className="mb-1 block text-sm font-semibold text-[#5A826F]">מחלקה</span>
               <select className={inputCls} value={deptId} onChange={e => setDeptId(e.target.value)}>
-                <option value="">כל המחלקות</option>
+                {!scoped && <option value="">כל המחלקות</option>}
                 {depts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
               </select>
             </label>

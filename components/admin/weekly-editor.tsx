@@ -18,6 +18,8 @@ import type { TopicData } from "@/lib/topics";
 import { SHABBAT_CITIES, shabbatCity } from "@/lib/jewish-calendar";
 import { latestIconConfig, type IconConfig } from "@/lib/icon-config";
 import ActivityIconPicker from "@/components/admin/activity-icon-picker";
+import { useAdminAccess } from "@/components/admin/access-context";
+import { filterDepts } from "@/lib/admin-access";
 import {
   DAY_CODES, DAY_NAMES, activitiesByDay, addDaysISO, dayCodeIndex, dayIndexOf, displaySettings, israelDateISO, menuFromRows, menuNotesFromRows, shortDate, toMinutes,
   weekDatesISO, weekStartISO, weeklyBoardSettings, viewStyle, clampScale, gridRows, formatSlots, parseSlots, slotLabel,
@@ -65,6 +67,8 @@ export default function WeeklyEditor() {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
   const search = useSearchParams();
+  // מנהל שהוגבל למחלקות מסוימות רואה ועורך רק את הלוחות שלהן
+  const access = useAdminAccess();
   const pathname = usePathname();
 
   const [depts, setDepts] = useState<Dept[]>([]);
@@ -115,7 +119,8 @@ export default function WeeklyEditor() {
   useEffect(() => {
     supabase.from("departments").select("id, name, code, color").order("name").then(({ data, error }) => {
       if (error) { setLoadError("רשימת המחלקות לא נטענה. בדקו את החיבור ורעננו את העמוד."); return; }
-      const list = (data ?? []) as Dept[];
+      const list = filterDepts(access, (data ?? []) as Dept[]);
+      if (!list.length) setLoadError(access.departments ? "עוד לא נבחרו לך מחלקות. מנהל עם גישה מלאה מוסיף אותן בעמוד ״מנהלי מערכת״." : "עוד אין מחלקות. מוסיפים מחלקה בעמוד ״מחלקות״.");
       setDepts(list);
       const wanted = search.get("dept");
       setDeptId(list.find(d => d.code === wanted)?.id ?? list[0]?.id ?? null);
@@ -124,7 +129,7 @@ export default function WeeklyEditor() {
     supabase.from("instructors").select("*").order("name").then(({ data }) => {
       setInstructors((data ?? []).filter((i: any) => i.is_active !== false).map((i: any) => String(i.name ?? "").trim()).filter(Boolean));
     });
-  }, [supabase, search]);
+  }, [supabase, search, access.departments?.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ── חזרה מהוספת מפעיל/ה, או שיוך מפעיל/ה מעמוד המפעילים ── */
   useEffect(() => {
@@ -331,6 +336,17 @@ export default function WeeklyEditor() {
       const res = await insertActivities(supabase, [{ ...rowFromDraft(draft, draft.dayIndex, weekly), department_id: deptId, source: "manual" }]);
       error = res.error?.message ?? null;
       createdIds.push(...(res.data ?? []).map((r: any) => String(r.id)));
+    } else if (draft.kind === "recurring" && !draft.repeat) {
+      // פעילות קבועה שהיא בעצם חד-פעמית: נשארת רק בתאריך של היום הזה בשבוע המוצג, ויוצאת מכל שאר השבועות.
+      // גם שינויים ל"שבוע אחד" שנעשו לה בשבועות הבאים נמחקים (מה שכבר עבר נשאר בהיסטוריה)
+      weekly = false;
+      const date = weekDates[draft.dayIndex];
+      const res = await updateActivity(supabase, draft.id!, { ...rowFromDraft(draft, draft.dayIndex, false), skip_dates: [] });
+      error = res.error?.message ?? (res.data?.length ? null : "הפעילות כבר לא קיימת (אולי נמחקה ממקום אחר). רעננו את העמוד.");
+      if (!error) {
+        const del = await supabase.from("activities").delete().eq("parent_id", draft.id!).gte("activity_date", today).neq("activity_date", date);
+        if (del.error) error = "הפעילות נשמרה כחד-פעמית, אבל שינויים שלה בשבועות אחרים לא נמחקו: " + del.error.message;
+      }
     } else if (draft.kind === "recurring" && mode === "week") {
       // שינוי רק לשבוע הזה: הקבועה לא מוצגת השבוע, ובמקומה העתק עם התאריך של השבוע
       weekly = false;
@@ -375,6 +391,7 @@ export default function WeeklyEditor() {
     flash(
       warning ? "הפעילות נשמרה, אבל " + warning + ". פותחים את הפעילות ומשלימים."
       : assignName && instructorName === assignName ? `${assignName} שויך/ה לפעילות. אפשר לבחור עוד פעילות, או ״סיום השיוך״.`
+      : draft.kind === "recurring" && !draft.repeat ? `עכשיו זו פעילות חד-פעמית — מופיעה רק ב-${shortDate(weekDates[draft.dayIndex])}`
       : mode === "week" && draft.kind === "recurring" ? "נשמר לשבוע הזה בלבד" : copyDays.length ? "נשמר והועתק" : "נשמר"
     );
     setDraft(null);
@@ -683,7 +700,7 @@ export default function WeeklyEditor() {
               {draft.kind === "recurring" && (
                 <p className="mb-4 rounded-xl bg-[#F6F2EE] p-3 text-sm leading-relaxed">
                   <Repeat className="me-1 inline h-4 w-4 align-[-3px] text-[#5A826F]" />
-                  פעילות קבועה — חוזרת כל שבוע. אפשר לשנות רק לשבוע הזה, או לכל השבועות.
+                  פעילות קבועה — חוזרת כל שבוע. אפשר לשנות רק לשבוע הזה, או לכל השבועות. אם היא בעצם חד-פעמית — בוחרים ב״חזרה״ למטה את התאריך שלה.
                 </p>
               )}
               {draft.kind === "weekcopy" && (
@@ -728,7 +745,7 @@ export default function WeeklyEditor() {
                     <p className="mt-1 text-xs font-semibold text-[#5A826F]">שומרים כדי לשייך את {assignName} לפעילות הזו.</p>
                   )}
                 </Field>
-                {(draft.kind === "new" || draft.kind === "oneoff") && <Field label="חזרה">
+                {(draft.kind === "new" || draft.kind === "oneoff" || draft.kind === "recurring") && <Field label="חזרה">
                   <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#F6F2EE] p-1 text-sm font-semibold">
                     <button type="button" onClick={() => setDraft({ ...draft, repeat: true })} className={"rounded-lg py-2 " + (draft.repeat ? "bg-white shadow-sm" : "text-[#3F2F2D]/60")}>כל שבוע</button>
                     <button type="button" onClick={() => setDraft({ ...draft, repeat: false })} className={"rounded-lg py-2 " + (!draft.repeat ? "bg-white shadow-sm" : "text-[#3F2F2D]/60")}>רק ב-{shortDate(weekDates[draft.dayIndex])}</button>
@@ -770,7 +787,17 @@ export default function WeeklyEditor() {
                 </div>
               )}
 
-              {draft.kind === "recurring" ? (
+              {draft.kind === "recurring" && !draft.repeat ? (
+                <div className="mt-5 space-y-2">
+                  <p className="rounded-xl bg-[#FDF0CC] p-3 text-sm leading-relaxed">
+                    הפעילות תופיע רק ב-{shortDate(weekDates[draft.dayIndex])}, ותצא מכל שאר השבועות.
+                  </p>
+                  <button onClick={() => saveDraft()} disabled={busy}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#3F2F2D] py-2.5 font-semibold text-[#F6F2EE] hover:bg-[#3F2F2D]/90 disabled:opacity-60">
+                    {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} שמירה כפעילות חד-פעמית
+                  </button>
+                </div>
+              ) : draft.kind === "recurring" ? (
                 <div className="mt-5 space-y-2">
                   <div className="grid grid-cols-2 gap-2">
                     <button onClick={() => saveDraft("week")} disabled={busy}

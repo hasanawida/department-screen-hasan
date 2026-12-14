@@ -2,6 +2,8 @@
 import { createClient } from "@/lib/supabase/server"
 import { OccupationList } from "@/components/admin/occupation-list"
 import { israelDateISO, weekStartISO } from "@/lib/week"
+import { getAdminAccess } from "@/lib/admin-access-server"
+import { filterDepts } from "@/lib/admin-access"
 
 // ימי השבוע כמו שהם נשמרים בפעילויות (שבת = ש')
 const DAY_ORDER: Record<string, number> = {
@@ -12,6 +14,7 @@ export const dynamic = "force-dynamic"
 
 export default async function OccupationPage() {
   const supabase = await createClient()
+  const { access } = await getAdminAccess()
   // הפעילויות הקבועות, ועם תאריך — מהשבוע הזה והלאה (בלי חד-פעמיות שכבר עברו)
   const fromDate = weekStartISO(israelDateISO())
   const [
@@ -31,7 +34,8 @@ export default async function OccupationPage() {
   const failed = e1 ?? e2 ?? e3 ?? e4
   if (failed) throw new Error(failed.message)
 
-  const deptList = (departments || []).map(dept => ({
+  // מנהל שהוגבל למחלקות מסוימות רואה רק אותן
+  const deptList = filterDepts(access, departments || []).map(dept => ({
     id: dept.id,
     name: dept.name,
     view_token: dept.view_token,

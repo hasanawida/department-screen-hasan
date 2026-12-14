@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { PageShell } from "@/components/admin/brand-ui";
 import ScreensPanel, { type ScreenItem } from "@/components/admin/screens-panel";
+import { useAdminAccess } from "@/components/admin/access-context";
+import { filterDepts } from "@/lib/admin-access";
 
 const langLabels: Record<string, string> = {
   he: "עב׳", ar: "ערב׳", ru: "רוס׳", en: "אנג׳",
@@ -12,6 +14,8 @@ const langLabels: Record<string, string> = {
 export default function AdminOrientationPage() {
   // הלקוח של הניהול (עם ההתחברות של המנהל/ת), כמו בשאר עמודי הניהול
   const supabase = useMemo(() => createClient(), []);
+  // מנהל שהוגבל למחלקות מסוימות רואה רק את המסכים שלהן
+  const access = useAdminAccess();
   const [departments, setDepartments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -49,7 +53,7 @@ export default function AdminOrientationPage() {
     return () => { supabase.removeChannel(channel); };
   }, [supabase]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const items: ScreenItem[] = departments.map(dept => {
+  const items: ScreenItem[] = filterDepts(access, departments).map(dept => {
     const langs: string[] = Array.isArray(dept.orientation_settings?.languages)
       ? dept.orientation_settings.languages
       : ["he", "ar", "ru", "en"];

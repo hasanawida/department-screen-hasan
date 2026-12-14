@@ -1,12 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // מסך ההתמצאות של מחלקה (משותף ל-/orientation/<token> ול-/o/<קוד>)
 import { notFound } from "next/navigation";
-import { createAnonServerClient } from "@/lib/supabase/anon-server";
+import { createServiceClient } from "@/lib/supabase/service";
 import OrientationScreenWrapper from "@/components/orientation/orientation-screen-wrapper";
 import { orientationColor } from "@/lib/orientation-color";
 import { parseTranslatedNames, type TranslatedNames } from "@/lib/orientation-names";
 
-const supabase = createAnonServerClient();
+// מפתח השרת: החיפוש לפי הקישור המלא (view_token) סגור למי שלא מחובר, וגם שמירת התרגום של השם
+const db = () => createServiceClient();
 
 // מחלקה שהתרגום שלה נכשל לא נשלחת שוב לתרגום בכל טעינה של המסך — רק פעם בשעה (לכל שרת)
 const lastFailure = new Map<string, number>();
@@ -60,7 +61,7 @@ Hebrew name: "${nameHe}"`,
     const names = parseTranslatedNames(text);
     // שומרים רק תרגום מלא (שלוש השפות); תשובה חלקית או שגויה לא נשמרת במקום השם
     if (!names) return failed(`אין בתשובה שלושה שמות (stop_reason: ${data?.stop_reason ?? "?"}): ${text.slice(0, 200) || "(בלי טקסט)"}`);
-    const { error } = await supabase.from("departments").update(names).eq("id", deptId);
+    const { error } = await db().from("departments").update(names).eq("id", deptId);
     if (error) console.warn(`[orientation] התרגום של "${nameHe}" לא נשמר: ${error.message}`);
     lastFailure.delete(deptId);
     return names;
@@ -88,7 +89,7 @@ const DEFAULT_SETTINGS = {
  * ולכן לא חושפים אותו למי שמקליד את הקוד.
  */
 export default async function OrientationForDepartment({ by, value }: { by: "view_token" | "code"; value: string }) {
-  const { data: dept, error: deptError } = await supabase
+  const { data: dept, error: deptError } = await db()
     .from("departments")
     .select("id, name, name_ar, name_ru, name_en, color, orientation_color, orientation_settings")
     .eq(by, value)

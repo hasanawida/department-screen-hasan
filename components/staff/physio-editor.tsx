@@ -6,6 +6,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
+import { createLinkClient } from "@/lib/supabase/link-client";
+import { signalTable } from "@/lib/screen-signals";
 import PhysioBoard, { type PhysioAppt } from "@/components/display/physio-board";
 import { Card, Field, ScreenFrame, btnGhost, btnPrimary, inputCls, textareaCls, usePreviewCu } from "@/components/admin/brand-ui";
 import { DAY_NAMES, addDaysISO, dayIndexOf, israelDateISO, shortDate, toMinutes } from "@/lib/week";
@@ -85,13 +87,16 @@ async function writeAppointments(
   let res = await run(false);
   let endTimeMissing = false;
   if (res.error && /end_time/.test(res.error.message)) { endTimeMissing = true; res = await run(true); }
+  // מסך הפיזיותרפיה ומסכי המחלקות מתעדכנים תוך שניות
+  if (!res.error) signalTable(supabase, "physio_appointments");
   return { error: res.error, endTimeMissing };
 }
 
 const NOT_LOADED = "הרשימה של היום לא נטענה. בדקו את החיבור ולחצו \"ניסיון נוסף\" לפני שמוסיפים טיפולים.";
 
-export default function PhysioEditor({ screenUrl }: { screenUrl?: string }) {
-  const supabase = useMemo(() => createClient(), []);
+/** linkToken — כשהעמוד נפתח בקישור האישי של הפיזיותרפיה: הנתונים עוברים דרך השרת (lib/supabase/link-client) */
+export default function PhysioEditor({ screenUrl, linkToken }: { screenUrl?: string; linkToken?: string }) {
+  const supabase = useMemo<SupabaseClient>(() => (linkToken ? createLinkClient(linkToken) : createClient()), [linkToken]);
   const today = israelDateISO();
   const [date, setDate] = useState(today);
   const [rows, setRows] = useState<Row[]>([]);
@@ -224,6 +229,7 @@ export default function PhysioEditor({ screenUrl }: { screenUrl?: string }) {
     const next = r.attended === v ? null : v;
     setRows(rs => rs.map(x => (x.id === r.id ? { ...x, attended: next } : x)));
     const { error } = await supabase.from("physio_appointments").update({ attended: next }).eq("id", r.id);
+    if (!error) signalTable(supabase, "physio_appointments");
     if (error) {
       setRows(rs => rs.map(x => (x.id === r.id ? { ...x, attended: r.attended ?? null } : x)));
       setError(/attended/.test(error.message)
@@ -236,6 +242,7 @@ export default function PhysioEditor({ screenUrl }: { screenUrl?: string }) {
     if (!window.confirm(`למחוק את הטיפול של ${row.resident_name} בשעה ${hm(row.start_time)}?`)) return;
     setError(""); setNotice("");
     const { error } = await supabase.from("physio_appointments").delete().eq("id", row.id);
+    if (!error) signalTable(supabase, "physio_appointments");
     if (error) { setError("המחיקה לא הצליחה: " + error.message); return; }
     if (form.id === row.id) setForm(EMPTY_FORM);
     load();

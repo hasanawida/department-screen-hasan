@@ -16,7 +16,8 @@ interface Instructor {
 }
 
 const actsLabel = (n: number) => (n === 1 ? "פעילות אחת" : `${n} פעילויות`)
-const newToken = () => Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)
+// קישור אישי: מחרוזת אקראית חזקה (Math.random לא מתאים לסודות)
+const newToken = () => crypto.randomUUID()
 
 export function InstructorsList({ instructors, departments }: { instructors: Instructor[]; departments: { id: string; name: string; code: string }[] }) {
   const router = useRouter()

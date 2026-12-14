@@ -6,6 +6,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { createLinkClient } from "@/lib/supabase/link-client";
 import DepartmentDisplay, { type ViewKind } from "@/components/display/department-display";
 import { latestIconConfig, menuLinePhotos, type IconConfig } from "@/lib/icon-config";
 import { updateIconConfig } from "@/lib/icon-config-db";
@@ -54,8 +55,9 @@ const FORWARD_MORE = 8;
 const FORWARD_MAX = 52;
 type ForwardWeek = { week: string; has: boolean };
 
-export default function MenuEditor() {
-  const supabase = useMemo(() => createClient(), []);
+/** linkToken — כשהעמוד נפתח בקישור האישי של הדיאטנית: הנתונים עוברים דרך השרת (lib/supabase/link-client) */
+export default function MenuEditor({ linkToken }: { linkToken?: string } = {}) {
+  const supabase = useMemo<SupabaseClient>(() => (linkToken ? createLinkClient(linkToken) : createClient()), [linkToken]);
   const today = israelDateISO();
   const [weekOffset, setWeekOffset] = useState(0);
   // תפריטים קבועים: במצב "templates" רואים ועורכים תפריט קבוע במקום שבוע

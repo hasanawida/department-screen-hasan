@@ -13,7 +13,8 @@ import { cleanName, nameKey, similarNames } from "@/lib/participants"
 
 type Dept = { id: string; name: string; code: string }
 
-const newToken = () => Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)
+// קישור אישי: מחרוזת אקראית חזקה (Math.random לא מתאים לסודות)
+const newToken = () => crypto.randomUUID()
 const field = "w-full rounded-xl border border-[#3F2F2D]/15 bg-white px-3 py-2.5 text-[15px] outline-none focus:border-[#5A826F] focus:ring-2 focus:ring-[#5A826F]/20"
 
 /** כתובת החזרה לעריכת הפעילות, עם שם המפעיל/ה */

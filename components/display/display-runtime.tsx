@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { israelDateISO, weekStartISO } from "@/lib/week";
 import { registerScreenWorker, safeReload, serverReady } from "@/lib/screen-recovery";
-import { SCREENS_CHANNEL, SCREENS_REFRESH, type ScreensRefreshPayload } from "@/lib/screen-signals";
+import { SCREENS_CHANNEL, SCREENS_REFRESH, signalConcerns, type ScreensRefreshPayload } from "@/lib/screen-signals";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -90,12 +90,16 @@ export default function DisplayRuntime({ departmentId, refreshMinutes = 5, watch
           .on("postgres_changes" as any, { event: "*", schema: "public", table: "weekly_menus" },
             (payload: any) => { if (shownWeek(payload.new?.week_start ?? payload.old?.week_start)) refreshSoon(); })
           .subscribe(),
-        // אות מעמוד העריכה (התפריט, תמונות של מנות ופעילויות) — עובד גם כשהטבלה לא משודרת
+      );
+    }
+    if (watchMenu || watchTable) {
+      // אות מעמודי העריכה (התפריט, תמונות של מנות ופעילויות, הפיזיותרפיה) — עובד גם כשהטבלה
+      // לא משודרת למי שלא מחובר (טבלת הפיזיותרפיה סגורה לו, כי יש בה מידע אישי)
+      channels.push(
         supabase
           .channel(SCREENS_CHANNEL)
           .on("broadcast" as any, { event: SCREENS_REFRESH }, (msg: any) => {
-            const weeks = (msg?.payload as ScreensRefreshPayload | undefined)?.weeks;
-            if (!Array.isArray(weeks) || weeks.some(w => shownWeek(w))) refreshSoon();
+            if (signalConcerns(msg?.payload as ScreensRefreshPayload | undefined, { menu: !!watchMenu, watchTable, shownWeek })) refreshSoon();
           })
           .subscribe(),
       );

@@ -4,7 +4,9 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, MapPin, Search, Users } from "lucide-react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
+import { createLinkClient } from "@/lib/supabase/link-client";
 import { EshkolotLogo } from "@/components/orientation/eshkolot-logo";
 import { cleanName, matchesActivity, nameKey, similarNames } from "@/lib/participants";
 import { fetchAll } from "@/lib/reports";
@@ -23,14 +25,16 @@ type Row = ActivityRow & { department_id: string };
 type Occurrence = BoardActivity & { departmentId: string; dateISO: string };
 type Mark = { activity_id: string; occurrence_date: string; resident_id: string | null; resident_name: string };
 
-export default function AttendancePortal({ mode, name, departmentId }: {
+export default function AttendancePortal({ mode, name, departmentId, linkToken }: {
   mode: "instructor" | "department";
   /** שם המפעיל (או המחלקה, במצב מדריכת תעסוקה) */
   name: string;
   /** במצב מחלקה: המחלקה */
   departmentId?: string;
+  /** הקישור האישי: הנתונים עוברים דרך השרת, שבודק אותו (lib/supabase/link-client) */
+  linkToken?: string;
 }) {
-  const supabase = useMemo(() => createClient(), []);
+  const supabase = useMemo<SupabaseClient>(() => (linkToken ? createLinkClient(linkToken) : createClient()), [linkToken]);
   const today = israelDateISO();
   const [weekOffset, setWeekOffset] = useState(0);
   const weekStart = addDaysISO(weekStartISO(today), weekOffset * 7);
@@ -105,25 +109,33 @@ export default function AttendancePortal({ mode, name, departmentId }: {
   // שינויים של אחרים (מנהל, מפעיל אחר בטלפון אחר) — מתעדכנים לבד, גם רישום של דיירים וכרטיסי דיירים
   // כל טבלה בערוץ משלה: אם אחת מהן לא משדרת שינויים, הערוץ שלה נכשל — והאחרות ממשיכות לעבוד.
   // בנוסף מרעננים כל דקה וכשחוזרים לעמוד (טלפון שננעל, לשונית אחרת), כך שהעמוד מעודכן גם בלי שידור חי.
+  // בקישור אישי אין שידור חי (הטבלאות האלה סגורות למי שלא מחובר) — מרעננים לבד: הנוכחות כל 20 שניות,
+  // והרשומים והדיירים כל 2 דקות
   useEffect(() => {
-    const marksCh = supabase.channel("attendance-portal-marks")
-      .on("postgres_changes" as any, { event: "*", schema: "public", table: "activity_attendance" }, () => loadMarks(weekIdsRef.current))
-      .subscribe();
-    const regCh = supabase.channel("attendance-portal-registrations")
-      .on("postgres_changes" as any, { event: "*", schema: "public", table: "activity_participants" }, () => { loadBase(); })
-      .subscribe();
-    const resCh = supabase.channel("attendance-portal-residents")
-      .on("postgres_changes" as any, { event: "*", schema: "public", table: "residents" }, () => { loadBase(); })
-      .subscribe();
-    const poll = setInterval(() => { if (document.visibilityState === "visible") loadMarks(weekIdsRef.current); }, 60_000);
-    const onVisible = () => { if (document.visibilityState === "visible") { loadBase(); loadMarks(weekIdsRef.current); } };
+    const live = !linkToken;
+    const channels = live ? [
+      supabase.channel("attendance-portal-marks")
+        .on("postgres_changes" as any, { event: "*", schema: "public", table: "activity_attendance" }, () => loadMarks(weekIdsRef.current))
+        .subscribe(),
+      supabase.channel("attendance-portal-registrations")
+        .on("postgres_changes" as any, { event: "*", schema: "public", table: "activity_participants" }, () => { loadBase(); })
+        .subscribe(),
+      supabase.channel("attendance-portal-residents")
+        .on("postgres_changes" as any, { event: "*", schema: "public", table: "residents" }, () => { loadBase(); })
+        .subscribe(),
+    ] : [];
+    const visible = () => document.visibilityState === "visible";
+    const poll = setInterval(() => { if (visible()) loadMarks(weekIdsRef.current); }, live ? 60_000 : 20_000);
+    const pollBase = live ? null : setInterval(() => { if (visible()) loadBase(); }, 120_000);
+    const onVisible = () => { if (visible()) { loadBase(); loadMarks(weekIdsRef.current); } };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       clearInterval(poll);
+      if (pollBase) clearInterval(pollBase);
       document.removeEventListener("visibilitychange", onVisible);
-      supabase.removeChannel(marksCh); supabase.removeChannel(regCh); supabase.removeChannel(resCh);
+      channels.forEach(c => supabase.removeChannel(c));
     };
-  }, [supabase, loadMarks, loadBase]);
+  }, [supabase, loadMarks, loadBase, linkToken]);
 
   /* ── המופעים של השבוע ── */
   const byDay = useMemo(() => {
@@ -189,7 +201,7 @@ export default function AttendancePortal({ mode, name, departmentId }: {
       </header>
 
       <main className="mx-auto max-w-2xl px-4 py-5">
-        {mode === "instructor" && <MyLeisureResidents name={name} />}
+        {mode === "instructor" && <MyLeisureResidents name={name} supabase={supabase} />}
 
         <div className="mb-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-1 rounded-2xl bg-white p-1 shadow-[0_1px_2px_rgba(63,47,45,0.06)]">
@@ -362,8 +374,7 @@ function AttendanceList({ occurrence, canMark, marks, registered, others, person
 
 type LeisureResident = { id: string; name: string; room: string | null; dept: string };
 
-function MyLeisureResidents({ name }: { name: string }) {
-  const supabase = useMemo(() => createClient(), []);
+function MyLeisureResidents({ name, supabase }: { name: string; supabase: SupabaseClient }) {
   const [list, setList] = useState<LeisureResident[] | null>(null);
   const [open, setOpen] = useState<boolean | null>(null);
 

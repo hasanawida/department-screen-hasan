@@ -102,7 +102,7 @@ export function OccupationList({ departments }: { departments: Department[] }) {
   }, [])
 
   const generateToken = async (dept: Department) => {
-    const token = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)
+    const token = crypto.randomUUID() // אקראי חזק (Math.random לא מתאים לסודות)
     await supabase.from("departments").update({ view_token: token }).eq("id", dept.id)
     setDeptData(deptData.map(d => d.id === dept.id ? { ...d, view_token: token } : d))
   }

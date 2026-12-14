@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { createClient } from "@supabase/supabase-js";
 import { Card, CardContent } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Slider } from "@/components/ui/slider";
@@ -10,10 +9,8 @@ import { Button } from "@/components/ui/button";
 import { CheckCircle, Settings, Monitor, Smartphone } from "lucide-react";
 import { ORIENTATION_DEFAULT_COLOR, orientationColor } from "@/lib/orientation-color";
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-);
+// הנתונים עוברים דרך השרת (‎/api/link/settings‎), שבודק את הקישור — ולא ישירות מהמסד
+const linkHeaders = (token: string): Record<string, string> => ({ "x-link-token": token, "content-type": "application/json" });
 
 type OrientationSettings = {
   languages: string[];
@@ -80,16 +77,17 @@ export default function OrientationSettingsPage() {
   const [loadFailed, setLoadFailed] = useState(false);
 
   async function loadData() {
-    const { data, error } = await supabase
-      .from("departments")
-      .select("id, name, orientation_color, orientation_settings")
-      .eq("view_token", token)
-      .maybeSingle();
-
+    let res: Response;
+    try {
+      res = await fetch("/api/link/settings", { headers: linkHeaders(token), cache: "no-store" });
+    } catch {
+      res = new Response(null, { status: 503 });
+    }
     // תקלת חיבור היא לא "מחלקה לא נמצאה"
-    if (error) { setLoadFailed(true); setLoading(false); return; }
+    if (res.status === 404) { setLoadFailed(false); setNotFound(true); setLoading(false); return; }
+    if (!res.ok) { setLoadFailed(true); setLoading(false); return; }
     setLoadFailed(false);
-    if (!data) { setNotFound(true); setLoading(false); return; }
+    const data = (await res.json()) as { name: string; orientation_color: string | null; orientation_settings: Partial<OrientationSettings> | null };
     setDeptName(data.name);
     setColor(orientationColor(data.orientation_color));
     setSettings({ ...DEFAULT_SETTINGS, ...(data.orientation_settings ?? {}) });
@@ -103,17 +101,20 @@ export default function OrientationSettingsPage() {
 
   async function handleSave() {
     setSaveError("");
-    const { data, error } = await supabase
-      .from("departments")
-      .update({
-        orientation_color: color,
-        orientation_settings: settings,
-      })
-      .eq("view_token", token)
-      .select("id");
-
-    if (error || !data?.length) {
-      setSaveError("לא נשמר" + (error ? ": " + error.message : ". רעננו את העמוד ונסו שוב."));
+    let res: Response;
+    try {
+      res = await fetch("/api/link/settings", {
+        method: "POST",
+        headers: linkHeaders(token),
+        body: JSON.stringify({ orientation_color: color, orientation_settings: settings }),
+      });
+    } catch {
+      setSaveError("לא נשמר: אין חיבור. בודקים את האינטרנט ומנסים שוב.");
+      return;
+    }
+    if (!res.ok) {
+      const err = ((await res.json().catch(() => null)) as { error?: string } | null)?.error;
+      setSaveError("לא נשמר" + (err ? ": " + err : ". רעננו את העמוד ונסו שוב."));
       return;
     }
     setSaved(true);

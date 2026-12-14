@@ -8,8 +8,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 export const SCREENS_CHANNEL = "screens";
 export const SCREENS_REFRESH = "refresh";
 
-/** מה שמגיע עם האות: השבועות של התפריט שהשתנו. בלי — כל המסכים מתרעננים */
-export type ScreensRefreshPayload = { weeks?: string[] };
+/**
+ * מה שמגיע עם האות: השבועות של התפריט שהשתנו, או הטבלה שהשתנתה (למשל הפיזיותרפיה).
+ * בלי אף אחד מהם — כל המסכים מתרעננים.
+ */
+export type ScreensRefreshPayload = { weeks?: string[]; tables?: string[] };
 
 // null = שינוי כללי (לא רק תפריט של שבועות מסוימים)
 let pendingWeeks: Set<string> | null = new Set();
@@ -38,4 +41,40 @@ export function signalScreens(supabase: SupabaseClient, weeks?: string[]) {
       /* המסכים יתעדכנו ברענון הקבוע שלהם */
     }
   }, 1000);
+}
+
+/** אות לפי סוג השמירה: האם מסך שמציג את הטבלה watchTable (ואת התפריט, אם menu) צריך להתרענן */
+export function signalConcerns(payload: ScreensRefreshPayload | undefined, opts: { menu: boolean; watchTable?: string; shownWeek: (week: unknown) => boolean }): boolean {
+  const weeks = payload?.weeks, tables = payload?.tables;
+  if (!Array.isArray(weeks) && !Array.isArray(tables)) return true; // שינוי כללי
+  if (opts.menu && Array.isArray(weeks) && weeks.some(w => opts.shownWeek(w))) return true;
+  // מסך מחלקה מציג גם את המוזמנים לפיזיותרפיה היום
+  if (Array.isArray(tables) && tables.some(t => t === opts.watchTable || (opts.menu && t === "physio_appointments"))) return true;
+  return false;
+}
+
+let tableTimer: ReturnType<typeof setTimeout> | null = null;
+const pendingTables = new Set<string>();
+
+/**
+ * אחרי שמירה בטבלה שמוצגת במסכים (למשל הפיזיותרפיה): אות למסכים שמציגים אותה.
+ * (המסכים לא מקבלים יותר שינויים ישירות מהטבלה — היא סגורה למי שלא מחובר.)
+ */
+export function signalTable(supabase: SupabaseClient, table: string) {
+  pendingTables.add(table);
+  if (tableTimer) clearTimeout(tableTimer);
+  tableTimer = setTimeout(() => {
+    const payload: ScreensRefreshPayload = { tables: Array.from(pendingTables) };
+    pendingTables.clear();
+    tableTimer = null;
+    try {
+      const channel = supabase.channel(SCREENS_CHANNEL);
+      channel.send({ type: "broadcast", event: SCREENS_REFRESH, payload })
+        .catch(() => "error")
+        .then(() => supabase.removeChannel(channel))
+        .catch(() => undefined);
+    } catch {
+      /* המסכים יתעדכנו ברענון הקבוע שלהם */
+    }
+  }, 800);
 }

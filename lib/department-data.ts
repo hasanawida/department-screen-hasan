@@ -9,6 +9,7 @@ import { getN12Headlines } from "./news";
 import { resolveTopic } from "./topics";
 import type { DepartmentDisplayProps } from "@/components/display/department-display";
 import { latestIconConfig } from "./icon-config";
+import { createServiceClient } from "./supabase/service";
 
 /** אפשרויות: שבוע אחר (להדפסה), ובלי מה שלא מודפס (חדשות, תמונות, פיזיותרפיה) */
 export type LoadOptions = { weekStart?: string; forPrint?: boolean };
@@ -37,7 +38,9 @@ export async function loadDepartmentDisplay(supabase: SupabaseClient, code: stri
     supabase.from("weekly_menus").select("week_start, day_index, meal, items").eq("week_start", weekStart),
     // מי מהמחלקה מוזמן היום לפיזיותרפיה
     print ? Promise.resolve({ data: [] as any[], error: null }) :
-    supabase.from("physio_appointments").select("*").eq("appt_date", today).eq("department_id", department.id).order("start_time"),
+    // (טבלת הפיזיותרפיה סגורה למי שלא מחובר — יש בה מידע אישי. המסך מקבל מהשרת רק את מה שמוצג היום)
+    createServiceClient().from("physio_appointments")
+      .select("*").eq("appt_date", today).eq("department_id", department.id).order("start_time"),
     // הגדרות האייקונים משותפות לכל המחלקות — לוקחים את העדכנית ביותר
     supabase.from("screen_settings").select("display_settings"),
   ]);

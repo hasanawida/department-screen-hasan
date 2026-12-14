@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/service";
 import DisplayRuntime from "@/components/display/display-runtime";
 import ScreenHeartbeat from "@/components/display/screen-heartbeat";
 import PhysioBoard, { type PhysioAppt } from "@/components/display/physio-board";
@@ -18,7 +19,9 @@ export default async function PhysioScreen({ searchParams }: { searchParams: Pro
   const today = israelDateISO();
 
   const [appointments, departments] = await Promise.all([
-    supabase.from("physio_appointments").select("*").eq("appt_date", today).order("start_time"),
+    // טבלת הפיזיותרפיה סגורה למי שלא מחובר (יש בה מידע אישי). המסך מקבל רק את מה שמוצג היום, מהשרת
+    createServiceClient().from("physio_appointments")
+      .select("*").eq("appt_date", today).order("start_time"),
     supabase.from("departments").select("id, name, code, color"),
   ]);
   // תקלה בקריאה היא לא "אין מוזמנים היום": זורקים, והמסך מציג דף המתנה ומנסה שוב לבד

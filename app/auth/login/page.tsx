@@ -15,15 +15,29 @@ function hebrewError(message: string) {
   return message
 }
 
+/**
+ * לאן חוזרים אחרי הכניסה: רק לעמוד בתוך המערכת, אף פעם לא לאתר אחר.
+ * הבדיקה נעשית עם מפענח הכתובות של הדפדפן עצמו — בדיקה של התווים בלבד אפשר לעקוף
+ * (למשל ‎/%09/evil.com‎: הדפדפן מוחק את הטאב, והכתובת הופכת ל-‎//evil.com‎ = אתר אחר).
+ */
+function safeRedirect(back: string): string {
+  const base = 'https://app.invalid'
+  try {
+    const target = new URL(back, base)
+    if (back.startsWith('/') && target.origin === base) return target.pathname + target.search + target.hash
+  } catch {
+    // כתובת לא תקינה → לניהול
+  }
+  return '/admin'
+}
+
 function LoginForm() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const searchParams = useSearchParams()
-  // חוזרים רק לעמוד בתוך המערכת (לא לכתובת חיצונית)
-  const back = searchParams.get('redirectTo') || ''
-  const redirectTo = back.startsWith('/') && !back.startsWith('//') && !back.includes('\\') ? back : '/admin'
+  const redirectTo = safeRedirect(searchParams.get('redirectTo') || '')
   const notAllowed = searchParams.get('error') === 'not_allowed'
 
   const handleLogin = async (e: React.FormEvent) => {

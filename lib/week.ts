@@ -501,6 +501,18 @@ export function autoMorningSlots(acts: BoardActivity[]): GridSlot[] {
     const hours = Array.from(new Set(morning.map(a => Math.floor(toMinutes(a.start) / 60)))).sort((a, b) => a - b);
     return hours.map(h => ({ start: h * 60, end: h * 60 + 60 }));
   }
+  // פעילות שמתחילה מחוץ לכל השורות (למשל רק לפעילות אחת יש שעת סיום, 10:00–10:30, והשאר ב-10:30 וב-11:00)
+  // מקבלת שורה של השעה שלה — בלי חפיפה עם השורות שכבר נבחרו. אחרת כל הבוקר נדחס לשורה אחת עם שעות שגויות
+  const starts = Array.from(new Set(morning.map(a => toMinutes(a.start)))).sort((a, b) => a - b);
+  for (const s of starts) {
+    if (picked.some(p => s >= p.start && s < p.end)) continue;
+    let start = Math.floor(s / 60) * 60, end = start + 60;
+    for (const p of picked) {
+      if (p.end <= s && p.end > start) start = p.end;   // שורה קודמת נגמרת בתוך השעה — מתחילים אחריה
+      if (p.start > s && p.start < end) end = p.start;  // שורה הבאה מתחילה בתוך השעה — נגמרים לפניה
+    }
+    if (end > start) picked.push({ start, end });
+  }
   return picked.sort((a, b) => a.start - b.start);
 }
 

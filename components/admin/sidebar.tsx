@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import {
   Activity, Building2, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Compass, GraduationCap, HeartPulse, LayoutDashboard,
-  Images, LogOut, Menu, Monitor, ShieldCheck, Sparkles, UserRound, Users, UtensilsCrossed, X,
+  Images, KeyRound, LogOut, Menu, Monitor, ShieldCheck, Sparkles, UserRound, Users, UtensilsCrossed, X,
 } from "lucide-react"
 import { EshkolotLogo } from "@/components/orientation/eshkolot-logo"
 import { cn } from "@/lib/utils"
@@ -109,6 +109,10 @@ export function AdminSidebar({ userEmail, access = FULL_ACCESS }: { userEmail: s
   const footer = (
     <div className="flex items-center gap-2 border-t border-[#3F2F2D]/10 px-4 py-3">
       <div className="min-w-0 flex-1 truncate text-sm text-[#3F2F2D]/60" dir="ltr" title={userEmail}>{userEmail}</div>
+      <Link href="/admin/account" title="שינוי סיסמה" aria-label="שינוי סיסמה"
+        className="flex shrink-0 items-center rounded-xl border border-[#3F2F2D]/15 bg-white p-1.5 text-[#3F2F2D] hover:bg-[#F6F2EE]">
+        <KeyRound className="h-4 w-4" />
+      </Link>
       <button type="button" onClick={handleSignOut}
         className="flex shrink-0 items-center gap-1.5 rounded-xl border border-[#3F2F2D]/15 bg-white px-3 py-1.5 text-sm font-semibold text-[#3F2F2D] hover:bg-[#F6F2EE]">
         <LogOut className="h-4 w-4" />

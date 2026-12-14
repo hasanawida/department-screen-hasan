@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Users, Plus, Trash2, ShieldCheck, Check, KeyRound, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { AccessEditor } from "@/components/admin/access-editor";
-import { FULL_ACCESS, accessSummary, type AdminAccess } from "@/lib/admin-access";
+import { FULL_ACCESS, MIN_PASSWORD, accessSummary, type AdminAccess } from "@/lib/admin-access";
 
 type Admin = {
   email: string;
@@ -75,6 +75,7 @@ export default function AdminUsersPage() {
   async function handleAdd() {
     setAddMsg(null);
     if (!newEmail.trim() || !newPassword) { setAddMsg({ ok: false, text: "צריך אימייל וסיסמה ראשונית" }); return; }
+    if (newPassword.length < MIN_PASSWORD) { setAddMsg({ ok: false, text: `הסיסמה צריכה להיות לפחות ${MIN_PASSWORD} תווים` }); return; }
     setAdding(true);
     try {
       const res = await fetch("/api/admins/add", {
@@ -182,14 +183,14 @@ export default function AdminUsersPage() {
                 id="new-admin-password"
                 dir="ltr"
                 type="text"
-                placeholder="לפחות 6 תווים"
+                placeholder={`לפחות ${MIN_PASSWORD} תווים`}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
               />
             </div>
           </div>
           <p className="text-xs text-slate-500">
-            מסור למנהל את הסיסמה הזו ובקש שישנה אותה אחרי הכניסה הראשונה.
+            מוסרים למנהל את הסיסמה הזו. אחרי הכניסה הראשונה הוא מחליף אותה ב״שינוי סיסמה״ (בתחתית התפריט).
           </p>
           <div>
             <div className="mb-1.5 text-sm font-medium">הרשאות</div>
@@ -262,7 +263,7 @@ export default function AdminUsersPage() {
                             <KeyRound className="h-4 w-4" /> הרשאות
                           </Button>
                         )}
-                        {!isMe && (
+                        {!isMe && !a.isEnv && (
                           <Button variant="ghost" size="sm" aria-label={"הסרת " + a.email} onClick={() => { setEditing(null); setRowMsg(null); setRemoving(a.email); }}>
                             <Trash2 className="h-4 w-4 text-destructive" />
                           </Button>
@@ -272,7 +273,7 @@ export default function AdminUsersPage() {
 
                     {removing === a.email && (
                       <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-red-50 p-3 text-sm">
-                        <span className="flex-1">להסיר את הגישה של <span dir="ltr">{a.email}</span> לניהול? (החשבון נשאר, רק לא יוכל להיכנס)</span>
+                        <span className="flex-1">להסיר את <span dir="ltr">{a.email}</span> מהניהול? החשבון ייחסם ולא יוכל להיכנס. אפשר להוסיף אותו שוב בכל זמן.</span>
                         <Button size="sm" variant="destructive" onClick={() => handleRemove(a.email)} disabled={saving}>הסרה</Button>
                         <Button size="sm" variant="outline" onClick={() => setRemoving(null)} disabled={saving}>ביטול</Button>
                       </div>

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireFullAdmin, serviceClient } from "@/lib/admin-users-server";
+import { findAuthUser, requireFullAdmin, serviceClient } from "@/lib/admin-users-server";
+import { envAdminEmails } from "@/lib/supabase/middleware";
 
 export async function POST(req: NextRequest) {
   const me = await requireFullAdmin();
@@ -22,10 +23,24 @@ export async function POST(req: NextRequest) {
   if (user.email?.toLowerCase() === normalized) {
     return NextResponse.json({ error: "לא ניתן למחוק את עצמך" }, { status: 400 });
   }
+  // מנהל ראשי (ADMIN_EMAILS) מוגדר בשרת — לא מוסר מכאן (וגם לא נחסם)
+  if (envAdminEmails().includes(normalized)) {
+    return NextResponse.json({ error: "זה מנהל ראשי שמוגדר בהגדרות השרת, ולא מוסרים אותו מכאן" }, { status: 400 });
+  }
 
   // הסר מטבלת admins (גורם לחסימה מיידית ב-middleware)
   const { error: delErr } = await admin.from("admins").delete().eq("email", normalized);
   if (delErr) return NextResponse.json({ error: delErr.message }, { status: 500 });
+
+  // החשבון נחסם: בלי זה מנהל שהוסר יכול עדיין להתחבר ישירות למסד הנתונים (לא דרך המערכת) ולשנות נתונים.
+  // כשמוסיפים אותו שוב — החסימה מוסרת
+  if (!alsoDeleteAuth) {
+    const account = await findAuthUser(admin, normalized).catch(() => null);
+    if (account) {
+      const { error: banErr } = await admin.auth.admin.updateUserById(account.id, { ban_duration: "876000h" });
+      if (banErr) return NextResponse.json({ error: "הוסר מהרשימה, אבל החשבון לא נחסם: " + banErr.message }, { status: 500 });
+    }
+  }
 
   // אופציונלי — מחיקת חשבון ה-auth לגמרי
   if (alsoDeleteAuth) {

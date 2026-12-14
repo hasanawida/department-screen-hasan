@@ -29,6 +29,21 @@ const nextConfig = {
         source: '/sw.js',
         headers: [{ key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' }],
       },
+      // אבטחה: הדפדפן לא "מנחש" סוג של קובץ
+      {
+        source: '/:path*',
+        headers: [{ key: 'X-Content-Type-Options', value: 'nosniff' }],
+      },
+      // עמודי הניהול ועמודי הצוות לא נפתחים בתוך מסגרת של אתר אחר (הגנה מהטעיית לחיצות)
+      ...['/admin/:path*', '/auth/:path*', '/staff/:path*', '/view/:path*', '/settings/:path*'].map(source => ({
+        source,
+        headers: [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }],
+      })),
+      // עמודים שהכתובת שלהם היא קישור אישי: הכתובת לא נשלחת לאתרים אחרים (תמונות, חדשות, מזג אוויר)
+      ...['/staff/:path*', '/view/:path*', '/settings/:path*', '/orientation/:path*'].map(source => ({
+        source,
+        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+      })),
     ]
   },
 }

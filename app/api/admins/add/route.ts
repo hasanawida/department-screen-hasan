@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { toStored, type AdminAccess } from "@/lib/admin-access";
 import { findAuthUser, requireFullAdmin, serviceClient } from "@/lib/admin-users-server";
+import { MIN_PASSWORD } from "@/lib/admin-access";
 
 export async function POST(req: NextRequest) {
   const me = await requireFullAdmin();
@@ -23,8 +24,8 @@ export async function POST(req: NextRequest) {
   if (!email || !email.includes("@")) {
     return NextResponse.json({ error: "אימייל לא תקין" }, { status: 400 });
   }
-  if (!password || password.length < 6) {
-    return NextResponse.json({ error: "סיסמה חייבת להכיל לפחות 6 תווים" }, { status: 400 });
+  if (!password || password.length < MIN_PASSWORD) {
+    return NextResponse.json({ error: `סיסמה חייבת להכיל לפחות ${MIN_PASSWORD} תווים` }, { status: 400 });
   }
   // כדי שאף אחד לא ינעל את עצמו מחוץ לניהול המנהלים
   if (stored && me.user.email?.toLowerCase() === email) {
@@ -48,7 +49,8 @@ export async function POST(req: NextRequest) {
     }
     const existing = await findAuthUser(admin, email).catch(() => null);
     if (existing) {
-      const { error } = await admin.auth.admin.updateUserById(existing.id, { app_metadata: { admin_access: stored } });
+      // חשבון של מנהל שהוסר קודם (ונחסם) — החסימה מוסרת, וההרשאות שנבחרו עכשיו נשמרות
+      const { error } = await admin.auth.admin.updateUserById(existing.id, { app_metadata: { admin_access: stored }, ban_duration: "none" });
       if (error) return NextResponse.json({ error: "ההרשאות לא נשמרו: " + error.message }, { status: 500 });
     }
   }

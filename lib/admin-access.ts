@@ -45,6 +45,12 @@ export const SECTIONS: Section[] = [
 const SECTION_KEYS = new Set<string>(SECTIONS.map(s => s.key));
 const isSectionKey = (v: unknown): v is SectionKey => typeof v === "string" && SECTION_KEYS.has(v);
 
+/** אורך מינימלי לסיסמה של מנהל */
+export const MIN_PASSWORD = 8;
+
+/** עמודים שכל מנהל נכנס אליהם (גם עם גישה חלקית) */
+const ALWAYS_OPEN = ["/admin/account"];
+
 /** עמודים שרק מנהל עם גישה מלאה נכנס אליהם */
 const FULL_ONLY = ["/admin/users", "/admin/import"];
 
@@ -97,7 +103,7 @@ const under = (pathname: string, p: string) => pathname === p || pathname.starts
 
 /** איזו הרשאה צריך כדי לפתוח עמוד בניהול */
 export function ruleForPath(pathname: string): PathRule {
-  if (pathname === "/admin" || pathname === "/admin/") return { kind: "open" };
+  if (pathname === "/admin" || pathname === "/admin/" || ALWAYS_OPEN.some(p => under(pathname, p))) return { kind: "open" };
   if (FULL_ONLY.some(p => under(pathname, p))) return { kind: "full" };
   // עמוד של כמה חלקים (עמוד האייקונים: הכל, או רק המנות) — מספיק אחד מהם
   const matching = SECTIONS.filter(s => s.paths.some(p => under(pathname, p)));

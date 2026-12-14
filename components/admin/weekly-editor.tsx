@@ -100,6 +100,9 @@ export default function WeeklyEditor() {
   // הלוח בתצוגה המקדימה בדיוק כמו במסך (בלי עריכה) — כדי לראות את גודל הכתב בפועל
   const [asScreen, setAsScreen] = useState(false);
   const [busy, setBusy] = useState(false);
+  // אישור למחיקה שאי אפשר להחזיר — בתוך הטופס (בלי חלון קופץ של הדפדפן)
+  const [askDelete, setAskDelete] = useState(false);
+  useEffect(() => { setAskDelete(false); }, [draft?.id]);
   const [status, setStatus] = useState<string>("");
   const statusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -414,15 +417,11 @@ export default function WeeklyEditor() {
   };
 
   /** mode: "week" — רק השבוע, "all" — מכל השבועות, "restore" — ביטול שינוי שבועי וחזרה לפעילות הקבועה */
-  const deleteDraft = async (mode: "week" | "all" | "restore" = "all") => {
+  const deleteDraft = async (mode: "week" | "all" | "restore" = "all", confirmed = false) => {
     if (!draft?.id) return;
-    // מחיקה שאי אפשר להחזיר — רק אחרי אישור (ביטול לשבוע אחד וחזרה לקבוע אפשר לבטל, ולכן בלי שאלה)
-    if (mode === "all" && draft.kind !== "weekcopy") {
-      const ask = draft.kind === "recurring"
-        ? `למחוק את «${draft.title}» מכל השבועות? הרישום של הדיירים לפעילות יימחק יחד איתה.`
-        : `למחוק את «${draft.title}»?`;
-      if (!window.confirm(ask)) return;
-    }
+    // מחיקה שאי אפשר להחזיר — רק אחרי אישור בטופס (ביטול לשבוע אחד וחזרה לקבוע אפשר לבטל, ולכן בלי שאלה)
+    if (mode === "all" && draft.kind !== "weekcopy" && !confirmed) { setAskDelete(true); return; }
+    setAskDelete(false);
     setBusy(true);
     const original = rows.find(r => String(r.id) === draft.id);
     let error: string | null = null;
@@ -853,6 +852,21 @@ export default function WeeklyEditor() {
                       <Trash2 className="h-4 w-4" /> {draft.kind === "weekcopy" ? "ביטול השבוע" : "מחיקה"}
                     </button>
                   )}
+                </div>
+              )}
+              {askDelete && draft.id && (
+                <div role="alertdialog" aria-label="אישור מחיקה" className="mt-3 rounded-xl border border-[#B56262]/30 bg-[#FDE8E1] p-3 text-sm">
+                  <p className="mb-2 font-semibold text-[#7a2e22]">
+                    {draft.kind === "recurring"
+                      ? `למחוק את «${draft.title}» מכל השבועות? הרישום של הדיירים לפעילות יימחק יחד איתה.`
+                      : `למחוק את «${draft.title}»?`}
+                  </p>
+                  <div className="flex gap-2">
+                    <button onClick={() => deleteDraft("all", true)} disabled={busy}
+                      className="rounded-xl bg-[#9e4f4f] px-4 py-2 font-semibold text-white hover:bg-[#9e4f4f]/90 disabled:opacity-60">כן, למחוק</button>
+                    <button onClick={() => setAskDelete(false)} disabled={busy}
+                      className="rounded-xl border border-[#3F2F2D]/15 bg-white px-4 py-2 font-semibold hover:bg-[#F6F2EE] disabled:opacity-60">ביטול</button>
+                  </div>
                 </div>
               )}
             </section>

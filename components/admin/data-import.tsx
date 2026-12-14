@@ -325,7 +325,7 @@ export default function DataImport() {
           <ul className="space-y-1">
             {topics.map((t, i) => (
               <li key={i}>
-                {byCode.get(t.dept)?.name ?? t.dept}, שבוע {shortD(t.week)}: {t.title} —{" "}
+                {byCode.get(t.dept)?.name ?? (file.departments ?? []).find(d => d.code === t.dept)?.name ?? t.dept}, שבוע {shortD(t.week)}: {t.title} —{" "}
                 {t.action === "skip" ? "כבר מופיע (לא ישתנה)" : `מוצג היום: ${t.current ?? "אין"} → יוחלף לשבוע הזה במחלקה`}
               </li>
             ))}

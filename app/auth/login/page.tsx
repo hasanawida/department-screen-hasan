@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, Suspense } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { EshkolotLogo, EshkolotMark } from '@/components/orientation/eshkolot-logo'
 
@@ -20,7 +20,6 @@ function LoginForm() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
-  const router = useRouter()
   const searchParams = useSearchParams()
   // חוזרים רק לעמוד בתוך המערכת (לא לכתובת חיצונית)
   const back = searchParams.get('redirectTo') || ''
@@ -35,11 +34,11 @@ function LoginForm() {
     try {
       const { error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) throw error
-      router.refresh()
-      router.push(redirectTo)
+      // טעינה מלאה של הדף (ולא מעבר בתוך האפליקציה): כך לא נשאר כלום מהמשתמש הקודם —
+      // לא התפריט שלו, לא ההרשאות שלו ולא עמודים שהדפדפן שמר
+      window.location.assign(redirectTo)
     } catch (err: unknown) {
       setError(err instanceof Error ? hebrewError(err.message) : 'ההתחברות לא הצליחה')
-    } finally {
       setIsLoading(false)
     }
   }

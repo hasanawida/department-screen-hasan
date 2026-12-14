@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useEffect, useState } from "react"
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import {
   Activity, Building2, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Compass, GraduationCap, HeartPulse, LayoutDashboard,
@@ -56,14 +56,14 @@ const GROUPS: { title?: string; items: Item[] }[] = [
 
 export function AdminSidebar({ userEmail, access = FULL_ACCESS }: { userEmail: string; access?: AdminAccess }) {
   const pathname = usePathname()
-  const router = useRouter()
   const [open, setOpen] = useState(false)
 
   useEffect(() => { setOpen(false) }, [pathname])
 
   const handleSignOut = async () => {
     await createClient().auth.signOut()
-    router.push("/auth/login")
+    // טעינה מלאה של הדף: שום דבר מהמשתמש הקודם (התפריט, ההרשאות, עמודים שמורים בדפדפן) לא נשאר
+    window.location.assign("/auth/login")
   }
 
   const isActive = (href: string) => pathname === href || (href !== "/admin" && pathname.startsWith(href + "/")) || (href !== "/admin" && pathname === href)

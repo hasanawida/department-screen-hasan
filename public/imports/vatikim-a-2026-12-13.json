@@ -1,0 +1,106 @@
+{
+ "title": "ותיקים א — לוח פעילות 13–18.12",
+ "departments": [
+  {
+   "code": "RASM",
+   "name": "ותיקים א"
+  }
+ ],
+ "activities": [
+  {
+   "dept": "RASM",
+   "date": "2026-12-13",
+   "start": "10:00",
+   "title": "שירה בציבור",
+   "instructor": "יהודה",
+   "location": null
+  },
+  {
+   "dept": "RASM",
+   "date": "2026-12-13",
+   "start": "10:30",
+   "title": "קבוצה ברוסית",
+   "instructor": "ילנה",
+   "location": null
+  },
+  {
+   "dept": "RASM",
+   "date": "2026-12-13",
+   "start": "16:00",
+   "title": "פעילות חברתית",
+   "instructor": "אירינה",
+   "location": "לובי מרכזי"
+  },
+  {
+   "dept": "RASM",
+   "date": "2026-12-14",
+   "start": "11:10",
+   "title": "קבוצת נושא: התה",
+   "instructor": "אלה",
+   "location": null
+  },
+  {
+   "dept": "RASM",
+   "date": "2026-12-14",
+   "start": "17:00",
+   "title": "אולג מנגן בחצוצרה",
+   "instructor": null,
+   "location": "לובי מרכזי"
+  },
+  {
+   "dept": "RASM",
+   "date": "2026-12-15",
+   "start": "10:30",
+   "title": "יוצרים מתוק ביחד",
+   "instructor": "נטלי",
+   "location": null
+  },
+  {
+   "dept": "RASM",
+   "date": "2026-12-15",
+   "start": "17:00",
+   "title": "חוג יצירה",
+   "instructor": "מרינה",
+   "location": "לובי מרכזי"
+  },
+  {
+   "dept": "RASM",
+   "date": "2026-12-16",
+   "start": "11:00",
+   "title": "התעמלות וסיפור",
+   "instructor": "לאדה",
+   "location": null
+  },
+  {
+   "dept": "RASM",
+   "date": "2026-12-16",
+   "start": "16:00",
+   "title": "תרפיה בצלילים",
+   "instructor": "לימור",
+   "location": "לובי מרכזי"
+  },
+  {
+   "dept": "RASM",
+   "date": "2026-12-17",
+   "start": "11:00",
+   "title": "התעמלות וסיפור",
+   "instructor": "לאדה",
+   "location": null
+  },
+  {
+   "dept": "RASM",
+   "date": "2026-12-17",
+   "start": "17:00",
+   "title": "שירה בציבור",
+   "instructor": "שרה",
+   "location": "לובי מרכזי"
+  }
+ ],
+ "topics": [
+  {
+   "dept": "RASM",
+   "week": "2026-12-13",
+   "title": "התה"
+  }
+ ]
+}

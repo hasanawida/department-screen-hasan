@@ -893,7 +893,7 @@ export default function WeeklyEditor() {
                           placeholder={auto.afternoon ? slotLabel(auto.afternoon) : "16:00-18:00"}
                           onBlur={e => { const v = e.target.value.trim(); const s = parseSlots(v)[0]; setBoard({ grid_afternoon: s ? slotLabel(s) : "" }); }} />
                       </Field>
-                      <p className="text-xs text-[#3F2F2D]/55 sm:col-span-2">ריק = לפי הפעילויות (מוצג באפור). כל פעילות נכנסת לשורה של השעה שלה; פעילות שמתחילה בשעה אחרת — השעה שלה כתובה בקטן.</p>
+                      <p className="text-xs text-[#3F2F2D]/55 sm:col-span-2">ריק = לפי הפעילויות (מוצג באפור). כל פעילות נכנסת לשורה של השעה שלה; פעילות שמתחילה בשעה אחרת — השעה שלה כתובה בקטן. כש״שעת סיום״ מסומנת למטה — על כל פעילות עם שעת סיום כתובות השעות שלה.</p>
                       <p className="text-xs text-[#3F2F2D]/55 sm:col-span-2">בתצוגה המקדימה: לחיצה על פעילות פותחת את העריכה שלה (שם, מי, איפה, מתי), ו־״+ הוספה״ בכל משבצת מוסיף פעילות ביום ובשעה של המשבצת.</p>
                     </div>
                   );

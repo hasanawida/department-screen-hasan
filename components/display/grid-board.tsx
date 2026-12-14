@@ -127,13 +127,17 @@ export default function GridBoard(props: Props) {
     const common = pm ? pmLocation : "";
     const loc = (a: BoardActivity) => (settings.show_location && a.location && a.location !== common ? a.location : "");
     const who = (a: BoardActivity) => (settings.show_instructor && a.instructor && !g.title.includes(a.instructor) ? "עם " + a.instructor : "");
+    // שעת ההתחלה, ועם "שעת סיום" מסומנת — גם הסיום
+    const hours = (a: BoardActivity) => a.start + (settings.show_end_time && a.end ? "–" + a.end : "");
     if (g.items.length > 1) {
-      return g.items.map(a => [a.start, a.location && settings.show_location ? a.location : "", who(a)].filter(Boolean));
+      return g.items.map(a => [hours(a), a.location && settings.show_location ? a.location : "", who(a)].filter(Boolean));
     }
     const a = g.items[0];
     let time = "";
-    if (pm || !slot) time = a.start + (settings.show_end_time && a.end ? "–" + a.end : "");
-    else if (toMinutes(a.start) !== slot.start) time = a.start + (settings.show_end_time && a.end ? "–" + a.end : "");
+    if (pm || !slot) time = hours(a);
+    // "שעת סיום" מסומנת: השעות של הפעילות כתובות עליה — גם כשהן בדיוק השעות של השורה
+    else if (settings.show_end_time && a.end) time = hours(a);
+    else if (toMinutes(a.start) !== slot.start) time = hours(a);
     else if (a.end && toMinutes(a.end) !== slot.end) time = "עד " + a.end;
     const parts = [time, who(a), loc(a)].filter(Boolean);
     return parts.length ? [parts] : [];

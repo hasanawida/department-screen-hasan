@@ -200,7 +200,10 @@ export default function DataImport() {
           const description = t.description?.trim() || null;
           const current = byWeek.get(week) ?? null;
           const sameTitle = !!current && topicKey(current.title) === topicKey(title);
-          const found = imageByTopic.get(topicKey(title)) ?? null;
+          // שני נושאים באותו שבוע ("יום כיפור וסוכות") — התמונה של הראשון שהיה בתוכנית
+          const found = imageByTopic.get(topicKey(title))
+            ?? title.split(/\s+ו(?=\S)/).map(part => imageByTopic.get(topicKey(part))).find(Boolean)
+            ?? null;
           const keep = sameTitle && current?.image_url ? current.image_url : null;
           const image = keep ?? found?.url ?? null;
           const action: AnnualPlan["action"] = sameTitle && (current!.description ?? null) === description && (keep || !found) ? "skip" : current ? "update" : "insert";

@@ -78,7 +78,7 @@ export async function Dashboard({ supabase, email, access = FULL_ACCESS, denied 
       {/* מנהל עם גישה חלקית: קיצור דרך לחלקים שלו */}
       {!access.full && access.sections.length > 0 && (
         <nav aria-label="החלקים שלך" className="mb-6 flex flex-wrap gap-2">
-          {SECTIONS.filter(s => canSection(access, s.key)).map(s => (
+          {SECTIONS.filter(s => canSection(access, s.key)).filter((s, i, all) => all.findIndex(x => x.href === s.href) === i).map(s => (
             <Link key={s.key} href={s.href} className="rounded-full bg-white px-4 py-2 text-sm font-semibold shadow-[0_1px_2px_rgba(63,47,45,0.06)] hover:bg-[#E3ECE7]">{s.label}</Link>
           ))}
         </nav>

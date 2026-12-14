@@ -70,6 +70,9 @@ export function AccessEditor({ value, onChange, departments }: { value: AdminAcc
                   <Chip key={s.key} on={value.sections.includes(s.key)} label={s.label} onToggle={() => toggleSection(s.key)} />
                 ))}
               </div>
+              {group === "תוכן" && (
+                <p className="mt-1.5 text-xs text-[#3F2F2D]/60">״אייקונים ותמונות״ — כל העמוד. ״תמונות המנות״ — רק התמונות של התפריט (למשל לדיאטנית).</p>
+              )}
             </fieldset>
           ))}
           {!value.sections.length && <p className="text-sm font-medium text-[#9e4f4f]">עוד לא נבחר אף חלק — המנהל יראה רק את לוח הבקרה.</p>}

@@ -10,6 +10,8 @@ import { uploadImage } from "@/lib/screens";
 import { loadIconConfig, saveIconConfig } from "@/lib/icon-config-db";
 import { mergeIconConfig } from "@/lib/icon-config-merge";
 import { Card, PageShell, Toggle, btnGhost, btnPrimary, inputCls, textareaCls } from "@/components/admin/brand-ui";
+import { useAdminAccess } from "@/components/admin/access-context";
+import { canSection } from "@/lib/admin-access";
 import { activityKey } from "@/components/display/icons";
 import {
   ACTIVITY_TYPES, activityImage, activityTypeLabel, latestIconConfig, menuLinePhotos, parseWords,
@@ -69,6 +71,10 @@ function configOf(p: Parts): IconConfig {
 
 export default function IconsManager() {
   const supabase = useMemo(() => createClient(), []);
+  // מנהל עם "תמונות המנות" בלבד (למשל דיאטנית) רואה רק את החלק של התפריט
+  const access = useAdminAccess();
+  const allIcons = canSection(access, "icons");
+  const pageTitle = allIcons ? "אייקונים ותמונות" : "תמונות המנות";
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [titles, setTitles] = useState<string[]>([]);
@@ -213,14 +219,14 @@ export default function IconsManager() {
 
   if (loading) {
     return (
-      <PageShell title="אייקונים ותמונות">
+      <PageShell title={pageTitle}>
         <div className="flex items-center gap-2 text-[#3F2F2D]/60"><Loader2 className="h-4 w-4 animate-spin" /> טוען…</div>
       </PageShell>
     );
   }
   if (loadError) {
     return (
-      <PageShell title="אייקונים ותמונות">
+      <PageShell title={pageTitle}>
         <div className="rounded-xl border border-[#B56262]/30 bg-[#B56262]/10 p-4 text-[#3F2F2D]" role="alert">
           <div className="font-bold">ההגדרות לא נטענו</div>
           <p className="mt-1 text-sm text-[#3F2F2D]/70">בדקו את החיבור לאינטרנט ונסו שוב. כלום לא נמחק.</p>
@@ -232,8 +238,10 @@ export default function IconsManager() {
 
   return (
     <PageShell
-      title="אייקונים ותמונות"
-      subtitle="התמונות שליד כל פעילות בלוח השבועי ובתפריט היום. השינויים חלים על כל המחלקות."
+      title={pageTitle}
+      subtitle={allIcons
+        ? "התמונות שליד כל פעילות בלוח השבועי ובתפריט היום. השינויים חלים על כל המחלקות."
+        : "התמונות שליד המנות בתפריט היום ובתפריט השבועי. השינויים חלים על כל המחלקות."}
       actions={
         <>
           {msg && <span className={"text-sm font-semibold " + (msg.bad ? "text-[#B56262]" : "text-[#5A826F]")} role={msg.bad ? "alert" : "status"}>{msg.text}</span>}
@@ -244,6 +252,7 @@ export default function IconsManager() {
       }
     >
       <div className="space-y-6">
+        {allIcons && <>
         {/* ── סוגי פעילויות ── */}
         <Card title="אייקון לכל סוג פעילות">
           <p className="mb-4 text-sm text-[#3F2F2D]/65">
@@ -365,6 +374,8 @@ export default function IconsManager() {
             </ul>
           )}
         </Card>
+
+        </>}
 
         {/* ── מנות בתפריט ── */}
         <Card

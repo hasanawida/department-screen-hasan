@@ -5,7 +5,7 @@
 
 export type SectionKey =
   | "weekly" | "calendar" | "display" | "orientation" | "menu" | "physio"
-  | "topics" | "icons"
+  | "topics" | "icons" | "menu_icons"
   | "departments" | "residents" | "instructors" | "occupation"
   | "report_occupation" | "report_instructors" | "report_physio";
 
@@ -31,6 +31,8 @@ export const SECTIONS: Section[] = [
   { key: "physio", label: "פיזיותרפיה", group: "מסכים", href: "/admin/physio", paths: ["/admin/physio"] },
   { key: "topics", label: "תוכנית נושאים", group: "תוכן", href: "/admin/topics", paths: ["/admin/topics"] },
   { key: "icons", label: "אייקונים ותמונות", group: "תוכן", href: "/admin/icons", paths: ["/admin/icons"] },
+  // רק החלק של המנות בעמוד האייקונים (למשל לדיאטנית). "אייקונים ותמונות" כולל גם אותו
+  { key: "menu_icons", label: "תמונות המנות", group: "תוכן", href: "/admin/icons", paths: ["/admin/icons"] },
   { key: "departments", label: "מחלקות", group: "אנשים ומחלקות", href: "/admin/departments", paths: ["/admin/departments"], perDept: true },
   { key: "residents", label: "דיירים", group: "אנשים ומחלקות", href: "/admin/residents", paths: ["/admin/residents"], perDept: true },
   { key: "instructors", label: "מפעילים", group: "אנשים ומחלקות", href: "/admin/instructors", paths: ["/admin/instructors"] },
@@ -97,8 +99,10 @@ const under = (pathname: string, p: string) => pathname === p || pathname.starts
 export function ruleForPath(pathname: string): PathRule {
   if (pathname === "/admin" || pathname === "/admin/") return { kind: "open" };
   if (FULL_ONLY.some(p => under(pathname, p))) return { kind: "full" };
-  const section = SECTIONS.find(s => s.paths.some(p => under(pathname, p)));
-  if (section) return { kind: "section", section };
+  // עמוד של כמה חלקים (עמוד האייקונים: הכל, או רק המנות) — מספיק אחד מהם
+  const matching = SECTIONS.filter(s => s.paths.some(p => under(pathname, p)));
+  if (matching.length === 1) return { kind: "section", section: matching[0] };
+  if (matching.length > 1) return { kind: "any", sections: matching };
   // עמוד הנוכחות הכללי מפנה לאחד הדוחות
   if (pathname === "/admin/reports") return { kind: "any", sections: SECTIONS.filter(s => s.group === "נוכחות") };
   // עמוד חדש שעוד לא שויך לחלק — רק בגישה מלאה

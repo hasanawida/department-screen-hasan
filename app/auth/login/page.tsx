@@ -12,6 +12,9 @@ function hebrewError(message: string) {
   if (/invalid login credentials/i.test(message)) return 'האימייל או הסיסמה לא נכונים.'
   if (/email not confirmed/i.test(message)) return 'צריך לאשר את כתובת האימייל לפני ההתחברות.'
   if (/fetch|network/i.test(message)) return 'אין חיבור לשרת. בודקים את האינטרנט ומנסים שוב.'
+  if (/rate limit|too many/i.test(message)) return 'יותר מדי ניסיונות כניסה. מחכים כמה דקות ומנסים שוב.'
+  // שירות ההתחברות החזיר דף שגיאה במקום תשובה (תקלה רגעית אצל Supabase)
+  if (/json|unexpected token|unavailable|gateway|timeout/i.test(message)) return 'שירות ההתחברות לא זמין כרגע. מנסים שוב בעוד דקה.'
   return message
 }
 

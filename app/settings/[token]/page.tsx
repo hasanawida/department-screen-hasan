@@ -223,7 +223,8 @@ export default function OrientationSettingsPage() {
                 className="h-16 w-16 rounded-2xl border-4 border-white shadow-lg flex-shrink-0"
                 style={{ backgroundColor: color }}
               />
-              <div className="flex-1 space-y-3">
+              {/* min-w-0: בלי זה תיבת הטקסט לא מתכווצת, והעמוד גולש הצידה בטלפון */}
+              <div className="min-w-0 flex-1 space-y-3">
                 <div className="flex gap-3">
                   <input
                     type="color"
@@ -235,7 +236,7 @@ export default function OrientationSettingsPage() {
                     type="text"
                     value={color}
                     onChange={(e) => setColor(e.target.value)}
-                    className="flex-1 rounded-xl border border-slate-200 px-4 text-lg font-mono focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                    className="min-w-0 flex-1 rounded-xl border border-slate-200 px-4 text-lg font-mono focus:outline-none focus:ring-2 focus:ring-emerald-400"
                     dir="ltr"
                   />
                 </div>

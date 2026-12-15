@@ -61,7 +61,8 @@ export function AdminSidebar({ userEmail, access = FULL_ACCESS }: { userEmail: s
   useEffect(() => { setOpen(false) }, [pathname])
 
   const handleSignOut = async () => {
-    await createClient().auth.signOut()
+    // רק מהמכשיר הזה (ברירת המחדל של Supabase מנתקת את החשבון מכל המכשירים — גם מהטלפון)
+    await createClient().auth.signOut({ scope: "local" })
     // טעינה מלאה של הדף: שום דבר מהמשתמש הקודם (התפריט, ההרשאות, עמודים שמורים בדפדפן) לא נשאר
     window.location.assign("/auth/login")
   }

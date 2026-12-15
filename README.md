@@ -2,7 +2,7 @@
 
 מערכת המסכים של המחלקות: לוח פעילויות שבועי, "היום", תפריט, פיזיותרפיה, מסכי התמצאות, נוכחות ודוחות.
 
-Next.js 14 (App Router) · Supabase (Postgres, Auth, Storage, Realtime) · Vercel.
+Next.js 16 (App Router) · React 19 · Supabase (Postgres, Auth, Storage, Realtime) · Vercel.
 
 ## כתובות
 

@@ -107,6 +107,10 @@ export function OccupationList({ departments }: { departments: Department[] }) {
     setDeptData(deptData.map(d => d.id === dept.id ? { ...d, view_token: token } : d))
   }
 
+  // כתובת האתר — כדי שהקישור האישי ייכנס להודעה בוואטסאפ ובמייל (נקבעת אחרי הטעינה, כמו בדפדפן)
+  const [origin, setOrigin] = useState("")
+  useEffect(() => { setOrigin(window.location.origin) }, [])
+
   const copyLink = (token: string) => {
     const url = window.location.origin + "/view/" + token
     navigator.clipboard.writeText(url)
@@ -139,8 +143,10 @@ export function OccupationList({ departments }: { departments: Department[] }) {
           return "* " + a.title + " | יום " + a.day_of_week + " " + t + participantsList
         }).join("\n")
 
+        // הקישור האישי של מדריכת התעסוקה — בתוך ההודעה
+        const personal = dept.view_token && origin ? "\n\nהקישור האישי לסימון נוכחות:\n" + origin + "/view/" + dept.view_token : ""
         const waText = encodeURIComponent(
-          "שלום,\n\nלוח פעילויות מחלקת " + dept.name + ":\n" + waLines + "\n\nתודה!"
+          "שלום,\n\nלוח פעילויות מחלקת " + dept.name + ":\n" + waLines + personal + "\n\nתודה!"
         )
         const mailSubject = encodeURIComponent("לוח פעילויות - מחלקת " + dept.name)
 

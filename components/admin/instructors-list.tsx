@@ -199,6 +199,10 @@ export function InstructorsList({ instructors, departments }: { instructors: Ins
     setData(data.map(i => i.name === inst.name ? { ...i, view_token: token } : i))
   }
 
+  // כתובת האתר — כדי שהקישור האישי ייכנס להודעה בוואטסאפ ובמייל (נקבעת אחרי הטעינה, כמו בדפדפן)
+  const [origin, setOrigin] = useState("")
+  useEffect(() => { setOrigin(window.location.origin) }, [])
+
   const copyLink = (token: string) => {
     const url = window.location.origin + "/view/" + token
     navigator.clipboard.writeText(url)
@@ -255,7 +259,9 @@ export function InstructorsList({ instructors, departments }: { instructors: Ins
             return "* " + a.title + " | יום " + a.day_of_week + " " + t + d + dep + pl
           }).join("\n")
 
-          const waText = encodeURIComponent("שלום " + inst.name + ",\n\nלוח הפעילויות שלך:\n" + waLines + "\n\nתודה!")
+          // הקישור האישי לסימון נוכחות — בתוך ההודעה, כך ששולחים הכול בלחיצה אחת
+          const personal = inst.view_token && origin ? "\n\nהקישור האישי שלך (הפעילויות שלך וסימון נוכחות):\n" + origin + "/view/" + inst.view_token : ""
+          const waText = encodeURIComponent("שלום " + inst.name + ",\n\nלוח הפעילויות שלך:\n" + waLines + personal + "\n\nתודה!")
           const ms = encodeURIComponent("לוח פעילויות - " + inst.name)
           const isE = editing === inst.name
           const isConfirm = confirmDelete === inst.name

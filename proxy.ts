@@ -1,7 +1,8 @@
 import { type NextRequest } from 'next/server'
 import { updateSession } from '@/lib/supabase/middleware'
 
-export async function middleware(request: NextRequest) {
+// ב-Next 16 הקובץ נקרא proxy (לשעבר middleware) — אותו תפקיד: בדיקת ההתחברות וההרשאות לפני הניהול
+export async function proxy(request: NextRequest) {
   return await updateSession(request)
 }
 

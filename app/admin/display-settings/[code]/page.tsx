@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useParams } from "next/navigation";
 // הלקוח של המערכת (עם ההתחברות של המנהל). לקוח "אנונימי" נחסם בהעלאת קבצים — לכן תמונות לא נקלטו
 import { createClient } from "@/lib/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
@@ -70,9 +71,10 @@ const MAX_MEDIA = 10;
 const MAX_PDF_BYTES = 20 * 1024 * 1024;
 const rand = () => Math.random().toString(36).slice(2, 10);
 
-export default function DisplaySettingsPage({ params }: { params: { code: string } }) {
-  // קוד עם תווים מיוחדים מגיע מקודד בכתובת
-  const code = useMemo(() => { try { return decodeURIComponent(params.code); } catch { return params.code; } }, [params.code]);
+export default function DisplaySettingsPage() {
+  // קוד עם תווים מיוחדים מגיע מקודד בכתובת. (useParams — ולא props.params, שב-Next 15 ומעלה הוא Promise)
+  const rawCode = String(useParams<{ code: string }>()?.code ?? "");
+  const code = useMemo(() => { try { return decodeURIComponent(rawCode); } catch { return rawCode; } }, [rawCode]);
   const supabase = useMemo(() => createClient(), []);
   // מנהל שהוגבל למחלקות מסוימות: "בכל המחלקות" — רק בשלו
   const access = useAdminAccess();

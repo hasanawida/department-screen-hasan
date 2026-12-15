@@ -68,6 +68,8 @@ export default function OrientationSettingsPage() {
   const token = params.token as string;
 
   const [deptName, setDeptName] = useState("");
+  // הכתובת הקצרה של המסך (‎/o/<קוד>‎) — לא משתנה כשמחליפים קישורים, ולא חושפת את הקישור של העמוד הזה
+  const [deptCode, setDeptCode] = useState<string | null>(null);
   const [color, setColor] = useState(ORIENTATION_DEFAULT_COLOR);
   const [settings, setSettings] = useState<OrientationSettings>(DEFAULT_SETTINGS);
   const [loading, setLoading] = useState(true);
@@ -87,8 +89,9 @@ export default function OrientationSettingsPage() {
     if (res.status === 404) { setLoadFailed(false); setNotFound(true); setLoading(false); return; }
     if (!res.ok) { setLoadFailed(true); setLoading(false); return; }
     setLoadFailed(false);
-    const data = (await res.json()) as { name: string; orientation_color: string | null; orientation_settings: Partial<OrientationSettings> | null };
+    const data = (await res.json()) as { name: string; code: string | null; orientation_color: string | null; orientation_settings: Partial<OrientationSettings> | null };
     setDeptName(data.name);
+    setDeptCode(data.code ?? null);
     setColor(orientationColor(data.orientation_color));
     setSettings({ ...DEFAULT_SETTINGS, ...(data.orientation_settings ?? {}) });
     setLoading(false);
@@ -328,12 +331,14 @@ export default function OrientationSettingsPage() {
           ) : "שמור הגדרות"}
         </Button>
 
-        <p className="text-center text-slate-400 text-lg">
-          קישור למסך:{" "}
-          <a href={"/orientation/" + token + "?preview=1"} target="_blank" className="text-emerald-600 underline">
-            /orientation/{token?.slice(0, 8)}...
-          </a>
-        </p>
+        {deptCode && (
+          <p className="text-center text-slate-400 text-lg">
+            קישור למסך:{" "}
+            <a href={"/o/" + encodeURIComponent(deptCode) + "?preview=1"} target="_blank" rel="noreferrer" className="text-emerald-600 underline" dir="ltr">
+              /o/{deptCode}
+            </a>
+          </p>
+        )}
 
       </div>
     </div>

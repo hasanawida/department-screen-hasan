@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
   try { dept = await departmentOf(req); } catch { return json(503, { error: "אין חיבור כרגע" }); }
   if (!dept) return json(404, { error: "not_found" });
   const { data, error } = await createServiceClient().from("departments")
-    .select("name, orientation_color, orientation_settings").eq("id", dept.departmentId).maybeSingle();
+    .select("name, code, orientation_color, orientation_settings").eq("id", dept.departmentId).maybeSingle();
   if (error) return json(503, { error: error.message });
   if (!data) return json(404, { error: "not_found" });
   return json(200, data as Record<string, unknown>);

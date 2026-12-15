@@ -54,6 +54,8 @@ export async function updateSession(request: NextRequest) {
   // רק כשעוד לא הוגדר אף מנהל (אין ADMIN_EMAILS והטבלה ריקה) כל משתמש מחובר נכנס,
   // כדי שאפשר יהיה להגדיר את המנהל הראשון. מרגע שהוגדר מנהל אחד — הכניסה נעולה לכל השאר.
   let isAllowedUser = false
+  // הבדיקה מול המסד נכשלה (תקלה רגעית) — אז לא יודעים, ולא מנתקים בגלל זה מנהל אמיתי
+  let lookupFailed = false
   // מה מותר למנהל הזה: גישה מלאה, או רק חלקים / מחלקות שנבחרו לו בעמוד "מנהלי מערכת"
   let access: AdminAccess = FULL_ACCESS
   if (user?.email && (isAdminPage || isAdminApi || isAuthPage)) {
@@ -63,20 +65,38 @@ export async function updateSession(request: NextRequest) {
     if (envAdmins.includes(emailLc)) {
       isAllowedUser = true
     } else {
-      const { data: adminRow } = await supabase
+      const { data: adminRow, error: adminError } = await supabase
         .from('admins')
         .select('email')
         .eq('email', emailLc)
         .maybeSingle()
 
-      if (adminRow) {
+      if (adminError) {
+        lookupFailed = true
+      } else if (adminRow) {
         isAllowedUser = true
         access = parseAccess(user.app_metadata?.admin_access)
       } else if (envAdmins.length === 0) {
         const { data: anyAdmin, error } = await supabase.from('admins').select('email').limit(1)
-        if (!error && (anyAdmin ?? []).length === 0) isAllowedUser = true
+        if (error) lookupFailed = true
+        else if ((anyAdmin ?? []).length === 0) isAllowedUser = true
       }
     }
+  }
+
+  // המסד לא ענה (למשל בזמן תחזוקה של Supabase): דף "נסו שוב" שמתרענן לבד — בלי לנתק את המנהל
+  // (פעם תקלה כזו נראתה כמו "אין הרשאה", והמנהל נותק מכל המכשירים)
+  if (user && lookupFailed && (isAdminPage || isAdminApi)) {
+    if (isAdminApi) {
+      return NextResponse.json({ error: 'המערכת לא זמינה כרגע. מנסים שוב בעוד דקה.' }, { status: 503, headers: { 'retry-after': '30' } })
+    }
+    return new NextResponse(
+      '<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+      '<meta http-equiv="refresh" content="30"><title>המערכת לא זמינה כרגע</title></head>' +
+      '<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F6F2EE;color:#3F2F2D;font-family:system-ui,sans-serif;font-size:20px;text-align:center;padding:24px">' +
+      '<div>המערכת לא זמינה לרגע (תקלה זמנית בשרת הנתונים).<br>הדף ינסה שוב לבד בעוד חצי דקה.</div></body></html>',
+      { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'retry-after': '30', 'cache-control': 'no-store' } },
+    )
   }
 
   // לא מחובר ומנסה להיכנס לניהול → כניסה

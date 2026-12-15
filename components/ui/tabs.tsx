@@ -12,6 +12,8 @@ function Tabs({
   return (
     <TabsPrimitive.Root
       data-slot="tabs"
+      // האתר כולו מימין לשמאל. בלי זה Radix מסמן את הלשוניות dir="ltr", והנקודות והסימנים בטקסט קופצים לצד הלא נכון
+      dir="rtl"
       className={cn('flex flex-col gap-2', className)}
       {...props}
     />

@@ -31,6 +31,27 @@ export const PING_MS = 60 * 1000;
 
 export const isOnline = (d: Pick<ScreenDevice, "last_seen">, now: number) => now - new Date(d.last_seen).getTime() < ONLINE_MS;
 
+const DEVICE_KEY = "eshkolot-screen-device";
+const randomId = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+
+/** מזהה קבוע למכשיר, שנשמר בדפדפן שלו (רק בדפדפן) */
+export function deviceId(): string {
+  try {
+    let id = localStorage.getItem(DEVICE_KEY);
+    if (!id) {
+      id = randomId();
+      localStorage.setItem(DEVICE_KEY, id);
+    }
+    return id;
+  } catch {
+    // בלי אחסון בדפדפן — מזהה לפי סוג המכשיר וגודל המסך (עדיף על מסך חדש בכל טעינה)
+    const s = navigator.userAgent + "|" + (window.screen ? window.screen.width + "x" + window.screen.height : "");
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+    return "ua" + Math.abs(h).toString(36);
+  }
+}
+
 /** מזהה השורה: אותו מכשיר יכול להציג מסך מחלקה במחלקה אחת, ומסך התמצאות באחרת */
 export const deviceRowId = (device: string, kind: ScreenKind, departmentId: string | null | undefined) =>
   `${device}_${kind}_${departmentId || "all"}`;

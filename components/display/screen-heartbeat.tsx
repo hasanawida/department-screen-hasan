@@ -6,7 +6,7 @@
 
 import { useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
-import { PING_MS, deviceRowId, readDeviceInfo, type ScreenKind } from "@/lib/screen-devices";
+import { PING_MS, deviceId, deviceRowId, readDeviceInfo, type ScreenKind } from "@/lib/screen-devices";
 import { safeReload } from "@/lib/screen-recovery";
 
 const supabase = createClient(
@@ -14,26 +14,7 @@ const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
 );
 
-const DEVICE_KEY = "eshkolot-screen-device";
 const random = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
-
-/** מזהה קבוע למכשיר, שנשמר בדפדפן שלו */
-function deviceId(): string {
-  try {
-    let id = localStorage.getItem(DEVICE_KEY);
-    if (!id) {
-      id = random();
-      localStorage.setItem(DEVICE_KEY, id);
-    }
-    return id;
-  } catch {
-    // בלי אחסון בדפדפן — מזהה לפי סוג המכשיר וגודל המסך (עדיף על מסך חדש בכל טעינה)
-    const s = navigator.userAgent + "|" + (window.screen ? window.screen.width + "x" + window.screen.height : "");
-    let h = 0;
-    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
-    return "ua" + Math.abs(h).toString(36);
-  }
-}
 
 export default function ScreenHeartbeat({ kind, departmentId }: { kind: ScreenKind; departmentId?: string | null }) {
   useEffect(() => {

@@ -1,6 +1,7 @@
-import ScreenRecovering from "@/components/display/screen-recovering";
+import OrientationMoved from "@/components/display/orientation-moved";
 
-// אין מחלקה עם הקישור הזה. בודקים שוב כל שתי דקות
+// אין מחלקה עם הקישור הזה (למשל אחרי שהקישורים הוחלפו): הטלוויזיה עוברת לבד לכתובת הקצרה
+// של המחלקה שהיא הציגה, אם אפשר לדעת איזו. אחרת — שעה ותאריך, והודעה קטנה
 export default function NotFound() {
-  return <ScreenRecovering note="המסך הזה לא מחובר למחלקה. פותחים אותו מחדש מעמוד מסכי ההתמצאות בניהול" retrySeconds={120} />;
+  return <OrientationMoved />;
 }

@@ -31,6 +31,45 @@ export const PING_MS = 60 * 1000;
 
 export const isOnline = (d: Pick<ScreenDevice, "last_seen">, now: number) => now - new Date(d.last_seen).getTime() < ONLINE_MS;
 
+/** מסך "תקוע": לא דיווח 10 דקות, אחרי שפעל ברציפות לפחות חצי שעה */
+const STUCK_AFTER_MS = 10 * 60 * 1000;
+const RAN_AT_LEAST_MS = 30 * 60 * 1000;
+/** מסך שלא דיווח יותר משבוע כבר לא נחשב תקלה חדשה (מסירים אותו מהרשימה בעמוד המסכים) */
+const FORGET_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * המסכים שהפסיקו לדווח באמצע העבודה — לרוב נתקעו, נכבו, או שהסטרימר נכנס לחיסכון בחשמל.
+ * לא נחשבים: טלפון או מחשב שפתחו את המסך לכמה דקות, מכשיר שעבר להציג מסך אחר,
+ * ומכשיר שנרשם מחדש (למשל אחרי ניקוי של הדפדפן) וכבר מחובר.
+ */
+export function stuckScreens(devices: ScreenDevice[], now: number): ScreenDevice[] {
+  const t = (iso: string | null | undefined) => (iso ? new Date(iso).getTime() : 0);
+  return devices
+    .filter(d => {
+      const last = t(d.last_seen);
+      const silent = now - last;
+      if (silent < STUCK_AFTER_MS || silent > FORGET_AFTER_MS) return false;
+      if (last - t(d.loaded_at) < RAN_AT_LEAST_MS) return false;
+      const sameScreen = (o: ScreenDevice) => o.kind === d.kind && o.department_id === d.department_id
+        && (o.info?.platform ?? "") === (d.info?.platform ?? "") && (o.info?.screen ?? "") === (d.info?.screen ?? "");
+      return !devices.some(o => o.id !== d.id && t(o.last_seen) > last && (
+        o.device_id === d.device_id // אותו מכשיר מציג עכשיו מסך אחר
+        || (sameScreen(o) && t(o.loaded_at) > last && isOnline(o, now)) // נרשם מחדש וכבר מחובר
+      ));
+    })
+    .sort((a, b) => t(b.last_seen) - t(a.last_seen));
+}
+
+/** "40 דקות", "6 שעות", "3 ימים" */
+export function durationText(ms: number): string {
+  const min = Math.round(ms / 60000);
+  if (min < 60) return min <= 1 ? "דקה" : `${min} דקות`;
+  const h = Math.round(min / 60);
+  if (h < 48) return h === 1 ? "שעה" : h === 2 ? "שעתיים" : `${h} שעות`;
+  const days = Math.round(h / 24);
+  return days === 2 ? "יומיים" : `${days} ימים`;
+}
+
 const DEVICE_KEY = "eshkolot-screen-device";
 const randomId = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
 

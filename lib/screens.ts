@@ -2,15 +2,26 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { MAX_UPLOAD_BYTES, looksLikeImage, prepareImage } from "./image-prep";
+import { signalDepartments } from "./screen-signals";
 
 /**
- * רענון המסכים של מחלקה: force_refresh עולה ל-true (המסכים נטענים מחדש) ומיד חוזר ל-false.
- * כמה שינויים ברצף — רענון אחד.
+ * אחרי שינוי בתוכן של מחלקה (פעילויות, הגדרות המסך, נושא השבוע, השם): המסכים שלה מרעננים את הנתונים
+ * תוך שנייה-שתיים, בלי לטעון מחדש את הדף. כמה שינויים ברצף — אות אחד.
+ * (פעם כל שינוי טען מחדש את כל הדף בטלוויזיה. בסטרימר זה לקח עד חצי דקה, והמסך הלבין בינתיים.)
+ */
+export function refreshDepartmentScreens(supabase: SupabaseClient, departmentId: string | null | undefined, delayMs = 250) {
+  if (!departmentId) return;
+  signalDepartments(supabase, [departmentId], delayMs);
+}
+
+/**
+ * טעינה מחדש של כל הדף במסכים של מחלקה ("רענון" בניהול, למסכים שעוד לא מדווחים):
+ * force_refresh עולה ל-true (המסכים נטענים מחדש) ומיד חוזר ל-false. כמה בקשות ברצף — טעינה אחת.
  * (פעם הדגל חזר ל-false רק אחרי 3 שניות; מי שסגר את הלשונית בינתיים השאיר אותו דלוק,
  * ומאז כל שינוי אחר בשורת המחלקה טען מחדש את המסכים שלה.)
  */
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
-export function refreshDepartmentScreens(supabase: SupabaseClient, departmentId: string | null | undefined, delayMs = 1500) {
+export function reloadDepartmentScreens(supabase: SupabaseClient, departmentId: string | null | undefined, delayMs = 0) {
   if (!departmentId) return;
   const prev = timers.get(departmentId);
   if (prev) clearTimeout(prev);

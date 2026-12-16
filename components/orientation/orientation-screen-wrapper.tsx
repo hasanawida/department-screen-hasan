@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import OrientationScreen from "./orientation-screen";
 import ScreenHeartbeat from "@/components/display/screen-heartbeat";
 import { israelDateISO } from "@/lib/week";
-import { registerScreenWorker, safeReload, serverReady } from "@/lib/screen-recovery";
+import { nightlyReloadDue, registerScreenWorker, reloadPending, safeReload, serverReady } from "@/lib/screen-recovery";
 import "./orientation-fonts.css";
 
 const supabase = createClient(
@@ -28,25 +28,37 @@ export default function OrientationScreenWrapper({
   const [currentSettings, setCurrentSettings] = useState(settings);
 
   const isPortrait = currentSettings?.display_orientation === "portrait";
+  const nameRef = React.useRef<string>(departmentName);
+  nameRef.current = departmentName;
 
   // השעון, התאריך ומזג האוויר מתעדכנים בדפדפן, וההגדרות נקראות כל דקה (למטה) — לכן מהשרת
-  // מרעננים רק פעם ביום, כשמתחלף התאריך (כך גם גרסה חדשה של המערכת מגיעה למסך בלי לגעת בו).
+  // מרעננים רק פעם ביום, כשמתחלף התאריך (כך גם גרסה חדשה של המערכת מגיעה למסך בלי לגעת בו),
+  // כשהשם של המחלקה משתנה, וכשהמסך חוזר אחרי שהיה מושהה. פעם בלילה הדף נטען מחדש.
   // הרענון יוצא רק כשהשרת זמין; אם אין רשת — מנסים שוב כל דקה.
+  const refreshRef = React.useRef<() => void>(() => {});
   useEffect(() => {
     registerScreenWorker();
     let lastDay = israelDateISO();
+    let lastTick = Date.now();
     let pending = false;
     let checking = false;
-    const dayId = setInterval(async () => {
-      const today = israelDateISO();
-      if (today !== lastDay) { lastDay = today; pending = true; }
-      if (!pending || checking) return;
+    const run = async () => {
+      if (!pending || checking || reloadPending()) return;
       checking = true;
       const ok = await serverReady();
       checking = false;
       if (ok) { pending = false; router.refresh(); }
+    };
+    refreshRef.current = () => { pending = true; run(); };
+    const dayId = setInterval(() => {
+      if (nightlyReloadDue()) { safeReload(); return; }
+      const today = israelDateISO();
+      if (today !== lastDay) { lastDay = today; pending = true; }
+      if (Date.now() - lastTick > 5 * 60 * 1000) pending = true; // הדף היה מושהה
+      lastTick = Date.now();
+      run();
     }, 60 * 1000);
-    return () => clearInterval(dayId);
+    return () => { clearInterval(dayId); refreshRef.current = () => {}; };
   }, [router]);
 
   useEffect(() => {
@@ -105,6 +117,8 @@ export default function OrientationScreenWrapper({
         (payload: any) => {
           const n = payload.new;
           if (n.force_refresh) safeReload();
+          // שם חדש למחלקה — מהשרת (שם גם מתורגם השם החדש לשפות האחרות)
+          if (typeof n.name === "string" && n.name !== nameRef.current) refreshRef.current();
           if (n.orientation_color) setColor(n.orientation_color);
           if (n.orientation_settings) setCurrentSettings((prev: any) => ({ ...prev, ...n.orientation_settings }));
         },

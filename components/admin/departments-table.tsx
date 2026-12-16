@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dialog"
 import { Edit, Trash2, Monitor, ExternalLink, Settings, Loader2 } from "lucide-react"
 import { cleanDepartmentCode, departmentCodeProblem, departmentErrorText } from "@/lib/department-code"
+import { refreshDepartmentScreens } from "@/lib/screens"
 
 type Department = { id: string; name: string; code: string; color: string }
 import Link from "next/link"
@@ -113,6 +114,8 @@ export function DepartmentsTable({ departments, canDelete = false }: Departments
     const { error: saveError } = await supabase.from("departments").update(patch).eq("id", editingDept.id)
     setIsSaving(false)
     if (saveError) { setError("לא נשמר: " + departmentErrorText(saveError)); return }
+    // השם והצבע מופיעים מיד במסכים של המחלקה
+    refreshDepartmentScreens(supabase, editingDept.id, 0)
     setEditingDept(null)
     router.refresh()
   }

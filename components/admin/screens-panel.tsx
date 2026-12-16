@@ -7,9 +7,9 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronDown, Copy, ExternalLink, Pencil, RefreshCw, Settings, Trash2, Tv } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { refreshDepartmentScreens } from "@/lib/screens";
+import { reloadDepartmentScreens } from "@/lib/screens";
 import { btnGhost, inputCls } from "@/components/admin/brand-ui";
-import { deviceName, isOnline, whenText, type ScreenDevice, type ScreenKind } from "@/lib/screen-devices";
+import { deviceName, isOnline, stuckScreens, whenText, type ScreenDevice, type ScreenKind } from "@/lib/screen-devices";
 
 export type ScreenItem = {
   /** מזהה המחלקה */
@@ -98,7 +98,7 @@ export default function ScreensPanel({ kind, items, otherKinds = [] }: {
     let failed = false;
     if (ids.length && !missingTable) failed = !!(await supabase.rpc("screen_reload", { p_ids: ids })).error;
     // בדרך הישנה (לפי המחלקה): למסכים שעוד לא מדווחים, וגם כגיבוי אם הבקשה הראשונה נכשלה
-    if (departmentId && (!ids.length || missingTable || failed)) refreshDepartmentScreens(supabase, departmentId, 0);
+    if (departmentId && (!ids.length || missingTable || failed)) reloadDepartmentScreens(supabase, departmentId, 0);
     say(key, failed && !departmentId ? "הרענון לא נשלח. בדקו את החיבור ונסו שוב."
       : ids.length > 1 ? "נשלח רענון. המסכים ייטענו מחדש תוך כמה שניות." : "נשלח רענון. המסך ייטען מחדש תוך כמה שניות.");
     setTimeout(load, 5000);
@@ -126,6 +126,8 @@ export default function ScreensPanel({ kind, items, otherKinds = [] }: {
   };
 
   const mine = devices.filter(d => d.kind === kind);
+  // מסכים שהפסיקו לדווח באמצע העבודה: רענון מרחוק לא יגיע אליהם
+  const stuckIds = new Set(stuckScreens(devices, now).map(d => d.id));
   const onlineCount = mine.filter(d => isOnline(d, now)).length;
   const deptsWithScreen = new Set(mine.map(d => d.department_id));
   const noScreen = items.filter(i => !deptsWithScreen.has(i.id)).length;
@@ -230,7 +232,7 @@ export default function ScreensPanel({ kind, items, otherKinds = [] }: {
                   {expanded && (
                     <ul className="mt-2 divide-y divide-[#3F2F2D]/10 rounded-xl border border-[#3F2F2D]/10">
                       {list.map(d => (
-                        <DeviceRow key={d.id} d={d} now={now} editing={editing} setEditing={setEditing} saveLabel={saveLabel}
+                        <DeviceRow key={d.id} d={d} now={now} editing={editing} setEditing={setEditing} saveLabel={saveLabel} stuck={stuckIds.has(d.id)}
                           onReload={() => reload(d.id, [d.id])} onRemove={() => remove(d)} flash={flash?.key === d.id ? flash.text : null} />
                       ))}
                     </ul>
@@ -248,7 +250,7 @@ export default function ScreensPanel({ kind, items, otherKinds = [] }: {
           <h2 className="mb-2 text-lg font-bold">מסכים נוספים</h2>
           <ul className="divide-y divide-[#3F2F2D]/10 rounded-xl border border-[#3F2F2D]/10">
             {others.map(d => (
-              <DeviceRow key={d.id} d={d} now={now} editing={editing} setEditing={setEditing} saveLabel={saveLabel}
+              <DeviceRow key={d.id} d={d} now={now} editing={editing} setEditing={setEditing} saveLabel={saveLabel} stuck={stuckIds.has(d.id)}
                 extra={KIND_LABEL[d.kind] + " · " + (deptName(d.department_id) ?? "כל המחלקות")}
                 onReload={() => reload(d.id, [d.id])} onRemove={() => remove(d)} flash={flash?.key === d.id ? flash.text : null} />
             ))}
@@ -261,9 +263,11 @@ export default function ScreensPanel({ kind, items, otherKinds = [] }: {
   );
 }
 
-function DeviceRow({ d, now, editing, setEditing, saveLabel, onReload, onRemove, flash, extra }: {
+function DeviceRow({ d, now, editing, setEditing, saveLabel, onReload, onRemove, flash, extra, stuck = false }: {
   d: ScreenDevice;
   now: number;
+  /** הפסיק לדווח באמצע העבודה (ראו stuckScreens) */
+  stuck?: boolean;
   editing: { id: string; value: string } | null;
   setEditing: (e: { id: string; value: string } | null) => void;
   saveLabel: () => void;
@@ -303,6 +307,11 @@ function DeviceRow({ d, now, editing, setEditing, saveLabel, onReload, onRemove,
           </div>
         )}
         <div className="text-sm text-[#3F2F2D]/60">{meta}</div>
+        {stuck && (
+          <div className="text-sm font-semibold text-[#7a2e22]">
+            הפסיק לדווח באמצע העבודה, כנראה נתקע או שהסטרימר נרדם. רענון מרחוק לא יגיע אליו: מרעננים בטלוויזיה עצמה.
+          </div>
+        )}
         {flash && <div role="status" className="text-sm font-semibold text-[#5A826F]">{flash}</div>}
       </div>
       {on ? (
@@ -333,7 +342,15 @@ function InstallHelp({ kind }: { kind: Exclude<ScreenKind, "physio"> }) {
           ב-<b>Start URL</b> מדביקים את &quot;הקישור לטלוויזיה&quot; של המחלקה
           {kind === "orientation" ? " (קישור קצר, נוח להקליד בשלט)." : "."}
         </li>
-        <li>בהגדרות של Fully מפעילים: הפעלה אוטומטית כשהמכשיר נדלק, מסך תמיד דולק, וטעינה מחדש כשהרשת חוזרת.</li>
+        <li>
+          בהגדרות של Fully מפעילים: הפעלה אוטומטית כשהמכשיר נדלק, מסך תמיד דולק (<span dir="ltr">Keep Screen On</span>),
+          וב-<span dir="ltr">Web Auto Reload</span>: טעינה מחדש כשהמסך נדלק (<span dir="ltr">Auto Reload on Screen On</span>)
+          וכשהרשת חוזרת (<span dir="ltr">Auto Reload on Network Reconnect</span>).
+        </li>
+        <li>
+          בהגדרות של הסטרימר מכבים את החיסכון בחשמל: מערכת ← חשמל ואנרגיה ← כיבוי כשאין פעילות ← אף פעם
+          (השמות משתנים מדגם לדגם). אחרת הסטרימר נרדם אחרי כמה שעות בלי לחיצה על השלט, גם כש-Fully מבקש שהמסך יישאר דולק.
+        </li>
         <li>בטלוויזיה מכבים את שומר המסך ואת טיימר השינה, ומפעילים HDMI-CEC.</li>
         <li>תוך דקה המסך מופיע כאן כ&quot;מחובר&quot;. אפשר לתת לו שם (העיפרון), ולרענן אותו מכאן בכל רגע.</li>
       </ol>

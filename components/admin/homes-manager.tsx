@@ -4,7 +4,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Hotel, Loader2, Pencil, Plus, Upload } from "lucide-react";
+import { Check, Hotel, Loader2, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { Card, Field, PageShell, btnGhost, btnPrimary, inputCls } from "@/components/admin/brand-ui";
 import { HomeLogo } from "@/components/brand/home-brand";
 import { MIN_PASSWORD } from "@/lib/admin-access";
@@ -29,7 +29,10 @@ export default function HomesManager({ homes, currentId, ready }: { homes: HomeR
   const router = useRouter();
   const [switching, setSwitching] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
   const [msg, setMsg] = useState<Msg>(null);
+  // הבית הראשון של המערכת (אשכולות) — לא נמחק מכאן
+  const firstId = homes[0]?.id ?? null;
 
   const switchTo = async (id: string) => {
     setSwitching(id);
@@ -100,14 +103,30 @@ export default function HomesManager({ homes, currentId, ready }: { homes: HomeR
                   מעבר לבית הזה
                 </button>
               )}
-              <button type="button" className={btnGhost} onClick={() => setEditing(editing === h.id ? null : h.id)}>
+              <button type="button" className={btnGhost} onClick={() => { setDeleting(null); setEditing(editing === h.id ? null : h.id); }}>
                 <Pencil className="h-4 w-4" />
                 עריכה
               </button>
+              {h.id !== firstId && (
+                <button type="button" className={btnGhost + " text-[#9b2c2c]"} onClick={() => { setEditing(null); setDeleting(deleting === h.id ? null : h.id); }}>
+                  <Trash2 className="h-4 w-4" />
+                  מחיקה
+                </button>
+              )}
             </div>
 
             {editing === h.id && (
               <EditHome home={h} onDone={(text) => { setEditing(null); if (text) setMsg({ ok: true, text }); router.refresh(); }} />
+            )}
+            {deleting === h.id && (
+              <DeleteHome home={h} onCancel={() => setDeleting(null)}
+                onDeleted={(text) => {
+                  setDeleting(null);
+                  // הבית שהבעלים היה בו נמחק — טעינה מלאה (הניהול חוזר לבית אחר)
+                  if (h.id === currentId) { window.location.assign("/admin/homes"); return; }
+                  setMsg({ ok: true, text });
+                  router.refresh();
+                }} />
             )}
           </Card>
         ))}
@@ -115,6 +134,43 @@ export default function HomesManager({ homes, currentId, ready }: { homes: HomeR
 
       <NewHome ready={ready} onCreated={(text, ok) => { setMsg({ ok, text }); router.refresh(); }} />
     </PageShell>
+  );
+}
+
+function DeleteHome({ home, onCancel, onDeleted }: { home: HomeRow; onCancel: () => void; onDeleted: (text: string) => void }) {
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const match = typed.trim() === home.name.trim();
+
+  const remove = async () => {
+    setBusy(true);
+    setErr("");
+    const r = await post("/api/homes/delete", { id: home.id, confirm: typed });
+    setBusy(false);
+    if (!r.ok) return setErr(errorOf(r.data, "הבית לא נמחק"));
+    onDeleted(`${home.name} נמחק, עם כל מה שהיה בו.`);
+  };
+
+  return (
+    <div className="mt-4 space-y-3 rounded-2xl border border-[#9b2c2c]/25 bg-[#FDF3F0] p-4">
+      <p className="text-[15px] leading-relaxed text-[#7a2e22]">
+        מחיקת הבית מוחקת את כל מה שבו: מחלקות, דיירים, פעילויות, נוכחות, תפריט, מסכים וטלוויזיות, והמנהלים שלו
+        לא יוכלו להיכנס יותר. <b>אי אפשר לבטל.</b>
+      </p>
+      <Field label={`כדי למחוק, מקלידים את השם של הבית: ${home.name}`}>
+        <input className={inputCls} value={typed} onChange={e => setTyped(e.target.value)} autoComplete="off" />
+      </Field>
+      {err && <p role="alert" className="text-sm text-[#9b2c2c]">{err}</p>}
+      <div className="flex gap-2">
+        <button type="button" disabled={busy || !match} onClick={remove}
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#9b2c2c] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#9b2c2c]/90 disabled:opacity-50">
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+          מחיקה לצמיתות
+        </button>
+        <button type="button" className={btnGhost} disabled={busy} onClick={onCancel}>ביטול</button>
+      </div>
+    </div>
   );
 }
 

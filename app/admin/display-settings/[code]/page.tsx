@@ -19,8 +19,8 @@ import DepartmentDisplay from "@/components/display/department-display";
 import { ScreenFrame, usePreviewCu } from "@/components/admin/brand-ui";
 import { useAdminAccess } from "@/components/admin/access-context";
 import { filterDepts } from "@/lib/admin-access";
-import {
 import { homeFolder } from "@/lib/screen-signals";
+import {
   NOTICE_MAX_IMAGES, displaySettings, israelDateISO, weekDatesISO, weekStartISO, weeklyBoardSettings, type NoticeContent,
 } from "@/lib/week";
 

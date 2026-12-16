@@ -1,4 +1,4 @@
-// אפליקציית הטלוויזיה (אשכולות TV) — עזרים לצד השרת: מפתחות, הכתובת של המסך, וניקוי הדיווח מהמכשיר.
+// אפליקציית הטלוויזיה (אוטריקס TV) — עזרים לצד השרת: מפתחות, הכתובת של המסך, וניקוי הדיווח מהמכשיר.
 // האפליקציה מדברת רק עם ‎/api/tv‎. המפתחות שלה נשמרים במסד רק כטביעה (sha256).
 
 import { createHash, randomBytes, randomInt } from "crypto";
@@ -64,7 +64,7 @@ export function screenInfo(info: Record<string, string | number | boolean | null
   return {
     ...info,
     platform: info.googleTv ? "Google TV" : info.tv === false ? "Android" : "Android TV",
-    browser: "אשכולות TV",
+    browser: "אוטריקס TV",
     screen: size(n("screenW"), n("screenH")),
     view: size(n("viewW"), n("viewH")),
     portrait: n("viewH") > n("viewW"),

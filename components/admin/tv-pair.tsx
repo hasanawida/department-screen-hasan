@@ -1,6 +1,6 @@
 "use client";
 
-// חיבור טלוויזיה עם האפליקציה (אשכולות TV): הטלוויזיה מציגה קוד של 6 ספרות,
+// חיבור טלוויזיה עם האפליקציה (אוטריקס TV): הטלוויזיה מציגה קוד של 6 ספרות,
 // מקלידים אותו כאן ובוחרים מה היא תציג. תוך כמה שניות היא עוברת למסך.
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
@@ -58,7 +58,7 @@ export default function TvPair({ items, kinds, defaultKind }: {
         חיבור טלוויזיה עם האפליקציה
       </h2>
       <p className="mt-1 text-sm text-[#3F2F2D]/65">
-        מתקינים בטלוויזיה או בסטרימר את &quot;אשכולות TV&quot;
+        מתקינים בטלוויזיה או בסטרימר את &quot;אוטריקס TV&quot;
         {origin && <> (באפליקציה Downloader מקלידים <span dir="ltr" className="font-mono">{origin}/tv</span>)</>}.
         האפליקציה מציגה קוד של 6 ספרות. מקלידים אותו כאן ובוחרים מה הטלוויזיה תציג.
       </p>

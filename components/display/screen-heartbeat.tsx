@@ -16,10 +16,10 @@ const supabase = createClient(
 
 const random = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
 
-/** בתוך האפליקציה לטלוויזיה (אשכולות TV): היא מדווחת על עצמה, גם כשהדף תקוע */
+/** בתוך האפליקציה לטלוויזיה (אוטריקס TV): היא מדווחת על עצמה, גם כשהדף תקוע */
 type TvApp = { rowId?: () => string; pingNow?: () => void };
 const tvApp = (): TvApp | null => {
-  const app = (window as unknown as { EshkolotTV?: TvApp }).EshkolotTV;
+  const app = (window as unknown as { OttrixTV?: TvApp }).OttrixTV;
   return app && typeof app.pingNow === "function" ? app : null;
 };
 

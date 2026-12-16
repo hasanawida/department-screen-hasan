@@ -22,20 +22,22 @@ export async function principalForToken(raw: string | null | undefined): Promise
   const db = createServiceClient();
   const none = Promise.resolve({ data: [] as { role: string }[], error: null });
   const [staff, instructor, department] = await Promise.all([
-    UUID.test(token) ? db.from("staff_links").select("role").eq("token", token).limit(1) : none,
-    db.from("instructors").select("name").eq("view_token", token).limit(1),
-    db.from("departments").select("id, name").eq("view_token", token).limit(1),
+    UUID.test(token) ? db.from("staff_links").select("role, home_id").eq("token", token).limit(1) : none,
+    db.from("instructors").select("name, home_id").eq("view_token", token).limit(1),
+    db.from("departments").select("id, name, home_id").eq("view_token", token).limit(1),
   ]);
   const error = staff.error ?? instructor.error ?? department.error;
   if (error) throw new Error("link lookup: " + error.message);
 
   let principal: LinkPrincipal | null = null;
-  const role = (staff.data?.[0] as { role?: string } | undefined)?.role;
-  const inst = instructor.data?.[0] as { name?: string } | undefined;
-  const dept = department.data?.[0] as { id: string; name: string } | undefined;
-  if (role === "dietitian" || role === "physio") principal = { kind: role };
-  else if (inst?.name) principal = { kind: "instructor", name: inst.name };
-  else if (dept) principal = { kind: "department", departmentId: String(dept.id), name: dept.name };
+  const st = staff.data?.[0] as { role?: string; home_id?: string } | undefined;
+  const role = st?.role;
+  const inst = instructor.data?.[0] as { name?: string; home_id?: string } | undefined;
+  const dept = department.data?.[0] as { id: string; name: string; home_id?: string } | undefined;
+  const home = (h: unknown) => (typeof h === "string" && h ? h : null);
+  if (role === "dietitian" || role === "physio") principal = { kind: role, homeId: home(st?.home_id) };
+  else if (inst?.name) principal = { kind: "instructor", name: inst.name, homeId: home(inst.home_id) };
+  else if (dept) principal = { kind: "department", departmentId: String(dept.id), name: dept.name, homeId: home(dept.home_id) };
 
   if (cache.size > 500) cache.clear();
   cache.set(token, { principal, at: Date.now() });

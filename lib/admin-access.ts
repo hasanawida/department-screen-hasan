@@ -52,7 +52,7 @@ export const MIN_PASSWORD = 8;
 const ALWAYS_OPEN = ["/admin/account"];
 
 /** עמודים שרק מנהל עם גישה מלאה נכנס אליהם */
-const FULL_ONLY = ["/admin/users", "/admin/import"];
+const FULL_ONLY = ["/admin/users", "/admin/import", "/admin/homes"];
 
 export type AdminAccess = {
   /** גישה מלאה: כל החלקים, כל המחלקות, ניהול המנהלים ומחיקת מחלקות */

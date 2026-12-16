@@ -2,7 +2,9 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Clock3, MapPin, User, Utensils, Megaphone, HeartPulse } from "lucide-react";
-import { EshkolotLogo, Pin, BRAND } from "@/components/orientation/eshkolot-logo";
+import { Pin, BRAND } from "@/components/orientation/eshkolot-logo";
+import { HomeLogo } from "@/components/brand/home-brand";
+import type { HomeBrand } from "@/lib/homes";
 import WeeklyBoard, { type WeeklyTopic } from "./weekly-board";
 import GridBoard from "./grid-board";
 import {
@@ -40,6 +42,8 @@ export type DepartmentDisplayProps = {
   fixedView?: ViewKind;
   /** אייקונים ותמונות שנערכו בניהול */
   iconConfig?: IconConfig;
+  /** בית האבות (השם והלוגו). בניהול — מהעמוד (HomeBrandProvider) */
+  home?: HomeBrand | null;
   /** בעורך: לחיצה על פעילות בלוח השבועי */
   editor?: { selectedId?: string | null; onSelect: (a: BoardActivity) => void; onAdd: (dayIndex: number, start?: string, end?: string) => void };
   /** הדפסה: בכותרת — מה מודפס ולאיזה שבוע (במקום השעון), בלי הדגשת היום/עכשיו ובלי שורת רצה */
@@ -137,7 +141,7 @@ export default function DepartmentDisplay(props: DepartmentDisplayProps) {
       <div className={styles.canvas}>
         {/* כותרת */}
         <header className={styles.header}>
-          <EshkolotLogo className={styles.logo} />
+          <HomeLogo home={props.home} className={styles.logo} />
           {!print?.hideDepartment && (
             <>
               <span className={styles.rule} aria-hidden="true" />

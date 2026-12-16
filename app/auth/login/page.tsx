@@ -3,10 +3,12 @@
 import { useState, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
-import { EshkolotLogo, EshkolotMark } from '@/components/orientation/eshkolot-logo'
 
+// דף הכניסה של אוטריקס — אחד לכל בתי האבות. אחרי הכניסה כל אחד מגיע למערכת של הבית שלו
+// (המסד יודע לאיזה בית שייך כל מנהל), עם השם והלוגו של הבית.
+const INK = '#0C3E4F'
 const inputCls =
-  'h-12 w-full rounded-xl border border-[#3F2F2D]/15 bg-white px-4 text-base text-[#3F2F2D] outline-none placeholder:text-[#3F2F2D]/40 focus:border-[#5A826F] focus:ring-2 focus:ring-[#5A826F]/25'
+  'h-12 w-full rounded-xl border border-[#0C3E4F]/15 bg-white px-4 text-base text-[#0C3E4F] outline-none placeholder:text-[#0C3E4F]/40 focus:border-[#2BB3A3] focus:ring-2 focus:ring-[#2BB3A3]/25'
 
 function hebrewError(message: string) {
   if (/invalid login credentials/i.test(message)) return 'האימייל או הסיסמה לא נכונים.'
@@ -61,42 +63,55 @@ function LoginForm() {
   }
 
   return (
-    <div className="grid min-h-svh w-full bg-[#F6F2EE] text-[#3F2F2D] md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]" dir="rtl">
+    <div className="grid min-h-svh w-full bg-[#F3F7F7] md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]" style={{ color: INK }} dir="rtl">
       {/* טופס */}
       <div className="flex items-center justify-center px-6 py-10">
         <div className="w-full max-w-sm">
-          <EshkolotLogo className="mb-10 h-14 w-auto" />
-          <h1 className="text-3xl font-extrabold tracking-tight">כניסה לניהול המסכים</h1>
-          <p className="mt-2 text-[15px] text-[#3F2F2D]/65">לוחות הפעילות, התפריט ומסכי ההתמצאות של כל המחלקות.</p>
+          <div className="mb-10 flex items-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/ottrix-mark.png" alt="" width={52} height={52} className="h-[52px] w-[52px] rounded-2xl shadow-sm" />
+            <div className="leading-tight">
+              <div className="text-2xl font-extrabold tracking-tight">אוטריקס</div>
+              <div className="text-sm font-semibold text-[#2BB3A3]">מסכים לבתי אבות</div>
+            </div>
+          </div>
+          <h1 className="text-3xl font-extrabold tracking-tight">כניסה למערכת</h1>
+          <p className="mt-2 text-[15px] text-[#0C3E4F]/65">לוחות הפעילות, התפריט והמסכים של בית האבות שלכם.</p>
 
           <form onSubmit={handleLogin} className="mt-8 flex flex-col gap-5">
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="email" className="text-sm font-semibold text-[#5A826F]">אימייל</label>
+              <label htmlFor="email" className="text-sm font-semibold text-[#1E8C80]">אימייל</label>
               <input id="email" type="email" dir="ltr" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required className={inputCls + ' text-left'} />
             </div>
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="password" className="text-sm font-semibold text-[#5A826F]">סיסמה</label>
+              <label htmlFor="password" className="text-sm font-semibold text-[#1E8C80]">סיסמה</label>
               <input id="password" type="password" dir="ltr" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required className={inputCls + ' text-left'} />
             </div>
             {(error || notAllowed) && (
               <p role="alert" className="rounded-xl bg-[#FDE8E1] px-4 py-3 text-[15px] text-[#7a2e22]">
-                {error ?? 'החשבון הזה לא מורשה לניהול. פונים למנהל המערכת כדי לקבל הרשאה.'}
+                {error ?? 'החשבון הזה לא מורשה לניהול. פונים למנהל של בית האבות כדי לקבל הרשאה.'}
               </p>
             )}
             <button type="submit" disabled={isLoading}
-              className="mt-1 h-12 w-full rounded-xl bg-[#3F2F2D] text-base font-semibold text-[#F6F2EE] hover:bg-[#3F2F2D]/90 disabled:opacity-60">
+              className="mt-1 h-12 w-full rounded-xl bg-[#0C3E4F] text-base font-semibold text-white hover:bg-[#0C3E4F]/90 disabled:opacity-60">
               {isLoading ? 'נכנסים…' : 'כניסה'}
             </button>
           </form>
+          <p className="mt-6 text-sm leading-relaxed text-[#0C3E4F]/55">
+            כל אחד נכנס עם המייל שלו, ומגיע ישר למערכת של בית האבות שלו.
+          </p>
         </div>
       </div>
 
-      {/* צד מותג */}
-      <div className="relative hidden overflow-hidden bg-[#E3ECE7] md:block" aria-hidden="true">
-        {/* הסמל עצמו, בגדול — בדיוק כמו בלוגו (העליונה למטה, שתי התחתונות למעלה) */}
-        <EshkolotMark className="absolute right-[15%] top-[10%] h-[58%] w-[70%]" />
-        <p className="absolute bottom-10 right-10 left-10 text-2xl font-bold leading-snug text-[#375044]">
-          מה שקורה היום במחלקה,<br />על המסך, בגדול וברור.
+      {/* צד מותג: אוטריקס */}
+      <div className="relative hidden overflow-hidden md:block" aria-hidden="true"
+        style={{ background: 'radial-gradient(ellipse at 50% 45%, #10495C 0%, #0C3D4E 45%, #062D3A 100%)' }}>
+        <div className="absolute inset-0 flex items-center justify-center px-[8%]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/ottrix-tv.webp" alt="" className="w-full max-w-[640px]" />
+        </div>
+        <p className="absolute bottom-10 right-10 left-10 text-2xl font-bold leading-snug text-white/90">
+          מה שקורה היום בבית האבות,<br />על המסך, בגדול וברור.
         </p>
       </div>
     </div>

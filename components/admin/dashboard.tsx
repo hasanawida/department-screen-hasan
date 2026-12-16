@@ -7,6 +7,8 @@ import { activitiesByDay, addDaysISO, israelDateISO, israelTimeHM, weekStartISO,
 import { FULL_ACCESS, SECTIONS, canSection, filterDepts, type AdminAccess } from "@/lib/admin-access"
 import type { ScreenKind } from "@/lib/screen-devices"
 import ScreensAlert from "@/components/admin/screens-alert"
+import { physioPath } from "@/lib/homes"
+import { currentHome } from "@/lib/homes-server"
 
 type Dept = { id: string; name: string; code: string | null; color: string | null }
 
@@ -19,6 +21,8 @@ function greeting(hm: string) {
 }
 
 export async function Dashboard({ supabase, email, access = FULL_ACCESS, denied = false }: { supabase: SupabaseClient; email: string; access?: AdminAccess; denied?: boolean }) {
+  // בית האבות של המנהל — לקישור ללוח הפיזיותרפיה שלו
+  const home = await currentHome(supabase).catch(() => null)
   const today = israelDateISO()
   const ws = weekStartISO(today)
 
@@ -114,7 +118,7 @@ export async function Dashboard({ supabase, email, access = FULL_ACCESS, denied 
       {(can.weekly || can.display) && <section aria-labelledby="screens-title">
         <div className="mb-3 flex items-baseline justify-between gap-3">
           <h2 id="screens-title" className="text-xl font-bold">המסכים במחלקות</h2>
-          {can.physio && <Link href="/physio" target="_blank" className="text-sm font-semibold text-[#5A826F] hover:underline">מסך הפיזיותרפיה</Link>}
+          {can.physio && <Link href={physioPath(home?.code)} target="_blank" className="text-sm font-semibold text-[#5A826F] hover:underline">מסך הפיזיותרפיה</Link>}
         </div>
         {departments.length === 0 ? (
           access.departments === null

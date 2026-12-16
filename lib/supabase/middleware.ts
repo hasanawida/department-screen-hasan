@@ -77,9 +77,10 @@ export async function updateSession(request: NextRequest) {
         isAllowedUser = true
         access = parseAccess(user.app_metadata?.admin_access)
       } else if (envAdmins.length === 0) {
-        const { data: anyAdmin, error } = await supabase.from('admins').select('email').limit(1)
+        // האם הוגדר מנהל כלשהו, בכל בתי האבות (הרשימה עצמה גלויה רק בתוך הבית של המנהל)
+        const { data: anyAdmin, error } = await supabase.rpc('any_admin')
         if (error) lookupFailed = true
-        else if ((anyAdmin ?? []).length === 0) isAllowedUser = true
+        else if (anyAdmin !== true) isAllowedUser = true
       }
     }
   }

@@ -5,12 +5,13 @@ import { useEffect, useState } from "react"
 import { usePathname } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import {
-  Activity, Building2, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Compass, GraduationCap, HeartPulse, LayoutDashboard,
+  Activity, Building2, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Compass, GraduationCap, HeartPulse, Hotel, LayoutDashboard,
   Images, KeyRound, LogOut, Menu, Monitor, ShieldCheck, Sparkles, UserRound, Users, UtensilsCrossed, X,
 } from "lucide-react"
-import { EshkolotLogo } from "@/components/orientation/eshkolot-logo"
+import { HomeLogo } from "@/components/brand/home-brand"
 import { cn } from "@/lib/utils"
 import { FULL_ACCESS, canOpen, canSection, type AdminAccess } from "@/lib/admin-access"
+import type { HomeBrand } from "@/lib/homes"
 
 type Item = { href: string; label: string; icon: React.ComponentType<{ className?: string }> }
 
@@ -54,9 +55,51 @@ const GROUPS: { title?: string; items: Item[] }[] = [
   },
 ]
 
-export function AdminSidebar({ userEmail, access = FULL_ACCESS }: { userEmail: string; access?: AdminAccess }) {
+/** הבעלים של המערכת: בתי האבות, ומעבר ביניהם */
+const OWNER_GROUP: { title?: string; items: Item[] } = {
+  title: "אוטריקס",
+  items: [{ href: "/admin/homes", label: "בתי אבות", icon: Hotel }],
+}
+
+export function AdminSidebar({ userEmail, access = FULL_ACCESS, home = null, homes = null }: {
+  userEmail: string
+  access?: AdminAccess
+  /** בית האבות של המנהל */
+  home?: HomeBrand | null
+  /** לבעלים של המערכת — כל בתי האבות (לאחרים: null) */
+  homes?: HomeBrand[] | null
+}) {
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
+  const [switching, setSwitching] = useState(false)
+  const [switchError, setSwitchError] = useState("")
+
+  // מעבר לבית אחר (רק לבעלים): נשמר בשרת, וכל הניהול נטען מחדש עם הנתונים של הבית שנבחר
+  const switchHome = async (id: string) => {
+    if (!id || id === home?.id) return
+    setSwitching(true)
+    setSwitchError("")
+    try {
+      const res = await fetch("/api/homes/switch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) })
+      if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error || "המעבר לא הצליח")
+      window.location.assign("/admin")
+    } catch (e) {
+      setSwitchError(e instanceof Error ? e.message : "המעבר לא הצליח")
+      setSwitching(false)
+    }
+  }
+
+  const homePicker = homes && homes.length > 1 ? (
+    <div className="px-6 pb-2">
+      <label className="sr-only" htmlFor="home-picker">בית האבות</label>
+      <select id="home-picker" value={home?.id ?? ""} disabled={switching} onChange={e => switchHome(e.target.value)}
+        className="h-9 w-full rounded-xl border border-[#3F2F2D]/15 bg-[#F6F2EE] px-2 text-sm font-semibold text-[#3F2F2D] focus:outline-none focus:ring-2 focus:ring-[#5A826F]/30">
+        {!home && <option value="">בחירת בית אבות</option>}
+        {homes.map(h => <option key={h.id} value={h.id}>{h.name}</option>)}
+      </select>
+      {switchError && <p role="alert" className="mt-1 text-xs text-[#9b2c2c]">{switchError}</p>}
+    </div>
+  ) : null
 
   useEffect(() => { setOpen(false) }, [pathname])
 
@@ -76,6 +119,7 @@ export function AdminSidebar({ userEmail, access = FULL_ACCESS }: { userEmail: s
       // מי שמורשה רק לתמונות המנות רואה בעמוד האייקונים רק אותן
       .map(item => (item.href === "/admin/icons" && !canSection(access, "icons") ? { ...item, label: "תמונות המנות" } : item)),
   })).filter(g => g.items.length)
+  if (homes) groups.push(OWNER_GROUP)
 
   const nav = (
     <nav className="flex-1 overflow-y-auto px-3 pb-4" aria-label="ניהול">
@@ -126,7 +170,7 @@ export function AdminSidebar({ userEmail, access = FULL_ACCESS }: { userEmail: s
     <>
       {/* טלפון / מסך צר */}
       <div className="sticky top-0 z-30 flex items-center justify-between border-b border-[#3F2F2D]/10 bg-white px-4 py-2.5 md:hidden print:hidden">
-        <Link href="/admin" aria-label="לוח בקרה"><EshkolotLogo className="h-8 w-auto" /></Link>
+        <Link href="/admin" aria-label="לוח בקרה"><HomeLogo home={home} className="h-8 w-auto max-w-[180px]" /></Link>
         <button type="button" aria-label="תפריט" aria-expanded={open} onClick={() => setOpen(true)} className="rounded-xl p-2 hover:bg-[#E3ECE7]">
           <Menu className="h-6 w-6" />
         </button>
@@ -136,9 +180,10 @@ export function AdminSidebar({ userEmail, access = FULL_ACCESS }: { userEmail: s
           <button type="button" aria-label="סגירה" className="absolute inset-0 bg-[#3F2F2D]/40" onClick={() => setOpen(false)} />
           <aside className="absolute inset-y-0 right-0 flex w-[280px] flex-col bg-white shadow-xl">
             <div className="flex items-center justify-between px-5 py-4">
-              <EshkolotLogo className="h-9 w-auto" />
+              <HomeLogo home={home} className="h-9 w-auto max-w-[180px]" />
               <button type="button" aria-label="סגירה" onClick={() => setOpen(false)} className="rounded-xl p-2 hover:bg-[#E3ECE7]"><X className="h-5 w-5" /></button>
             </div>
+            {homePicker}
             {nav}
             {footer}
           </aside>
@@ -148,9 +193,10 @@ export function AdminSidebar({ userEmail, access = FULL_ACCESS }: { userEmail: s
       {/* מחשב */}
       <aside className="sticky top-0 hidden h-screen w-[260px] shrink-0 flex-col border-l border-[#3F2F2D]/10 bg-white md:flex print:hidden">
         <Link href="/admin" className="block px-6 pb-3 pt-5" aria-label="לוח בקרה">
-          <EshkolotLogo className="h-10 w-auto" />
+          <HomeLogo home={home} className="h-10 w-auto max-w-[200px]" />
           <div className="mt-1.5 text-sm font-semibold text-[#3F2F2D]/60">ניהול המסכים</div>
         </Link>
+        {homePicker}
         {nav}
         {footer}
       </aside>

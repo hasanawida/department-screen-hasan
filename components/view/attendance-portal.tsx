@@ -7,7 +7,7 @@ import { Check, ChevronLeft, ChevronRight, MapPin, Search, Users } from "lucide-
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { createLinkClient } from "@/lib/supabase/link-client";
-import { EshkolotLogo } from "@/components/orientation/eshkolot-logo";
+import { HomeLogo } from "@/components/brand/home-brand";
 import { cleanName, matchesActivity, nameKey, similarNames } from "@/lib/participants";
 import { fetchAll } from "@/lib/reports";
 import {
@@ -196,7 +196,7 @@ export default function AttendancePortal({ mode, name, departmentId, linkToken }
             <div className="text-sm font-semibold text-[#5A826F]">{mode === "instructor" ? "הפעילויות שלי" : "מדריכת תעסוקה"}</div>
             <h1 className="truncate text-2xl font-extrabold tracking-tight">{name}</h1>
           </div>
-          <EshkolotLogo className="h-10 w-auto shrink-0" />
+          <HomeLogo className="h-10 w-auto max-w-[200px] shrink-0" />
         </div>
       </header>
 

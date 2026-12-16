@@ -117,7 +117,7 @@ export default function AnnualTopics() {
       ? await supabase.from("annual_topics").delete().eq("week_start", ws)
       : await supabase.from("annual_topics").upsert({
           week_start: ws, title: row.title.trim(), description: row.description.trim() || null, image_url: row.image_url, updated_at: new Date().toISOString(),
-        }, { onConflict: "week_start" });
+        }, { onConflict: "home_id,week_start" });
     setSaving(null);
     if (!res.error) savedSig.current[ws] = sig;
     setMsg(res.error ? "לא נשמר: " + res.error.message : "נשמר");
@@ -131,7 +131,7 @@ export default function AnnualTopics() {
     setSaving("paste");
     const byWeek = new Map<string, { week_start: string; title: string; description: string | null; updated_at: string }>();
     for (const { p } of good) byWeek.set(p!.week_start, { week_start: p!.week_start, title: p!.title, description: p!.description || null, updated_at: new Date().toISOString() });
-    const res = await supabase.from("annual_topics").upsert(Array.from(byWeek.values()), { onConflict: "week_start" });
+    const res = await supabase.from("annual_topics").upsert(Array.from(byWeek.values()), { onConflict: "home_id,week_start" });
     setSaving(null);
     if (res.error) { setMsg("לא נשמר: " + res.error.message); return; }
     setMsg(`${byWeek.size} נושאים נכנסו לתוכנית`);

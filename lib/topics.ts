@@ -24,7 +24,11 @@ export type ResolvedTopic = {
 
 const pick = (r: any): TopicData => ({ title: String(r.title ?? ""), description: r.description ?? null, image_url: r.image_url ?? null });
 
-export async function resolveTopic(supabase: SupabaseClient, departmentId: string, weekStart: string): Promise<ResolvedTopic> {
+/**
+ * homeId — בית האבות של המחלקה. חובה במסכים (בלי התחברות רואים את התוכניות של כל הבתים);
+ * בניהול המסד ממילא מחזיר רק את הבית של המנהל.
+ */
+export async function resolveTopic(supabase: SupabaseClient, departmentId: string, weekStart: string, homeId?: string | null): Promise<ResolvedTopic> {
   const weekEnd = addDaysISO(weekStart, 6);
 
   const [ov, pl, count] = await Promise.all([
@@ -32,9 +36,13 @@ export async function resolveTopic(supabase: SupabaseClient, departmentId: strin
       .eq("department_id", departmentId).eq("is_active", true)
       .gte("week_start", weekStart).lte("week_start", weekEnd)
       .order("week_start", { ascending: false }).limit(1).maybeSingle(),
-    supabase.from("annual_topics").select("id, title, description, image_url, week_start")
+    (homeId
+      ? supabase.from("annual_topics").select("id, title, description, image_url, week_start").eq("home_id", homeId)
+      : supabase.from("annual_topics").select("id, title, description, image_url, week_start"))
       .gte("week_start", weekStart).lte("week_start", weekEnd).limit(1).maybeSingle(),
-    supabase.from("annual_topics").select("id", { count: "exact", head: true }),
+    homeId
+      ? supabase.from("annual_topics").select("id", { count: "exact", head: true }).eq("home_id", homeId)
+      : supabase.from("annual_topics").select("id", { count: "exact", head: true }),
   ]);
 
   // תקלה בקריאה היא לא "אין נושא": זורקים, כדי שלא יוצג נושא ישן (או ריק) במקום הנכון

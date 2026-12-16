@@ -29,7 +29,7 @@ export default function StaffLinkCard({ role, to, extra }: { role: StaffRole; /*
     setAsk(false);
     setMsg("");
     const fresh = crypto.randomUUID();
-    const { data, error } = await supabase.from("staff_links").upsert({ role, token: fresh }, { onConflict: "role" }).select("token");
+    const { data, error } = await supabase.from("staff_links").upsert({ role, token: fresh }, { onConflict: "home_id,role" }).select("token");
     if (error || !data?.length) { setMsg("הקישור לא הוחלף" + (error ? ": " + error.message : ". רעננו את העמוד ונסו שוב.")); return; }
     setToken(fresh);
     setState("ok");

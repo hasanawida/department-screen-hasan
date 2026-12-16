@@ -36,17 +36,16 @@ export default function TvPair({ items, kinds, defaultKind }: {
     if (kind !== "physio" && !departmentId) { setMsg({ ok: false, text: "צריך לבחור מחלקה." }); return; }
     setBusy(true);
     setMsg(null);
-    const { data, error } = await supabase.from("tv_devices")
-      .update({ department_id: departmentId, kind, claimed_at: new Date().toISOString() })
-      .eq("pair_code", c).is("token_hash", null).select("id");
+    // הטלוויזיה מצטרפת לבית האבות של המנהל (במסד: claim_tv, ראו scripts/021_homes.sql)
+    const { data, error } = await supabase.rpc("claim_tv", { p_code: c, p_department: departmentId, p_kind: kind });
     setBusy(false);
     if (error) {
-      setMsg({ ok: false, text: /tv_devices|relation|schema cache/i.test(error.message)
-        ? "כדי לחבר טלוויזיות עם האפליקציה, מריצים פעם אחת את scripts/020_tv_app.sql ב-Supabase."
+      setMsg({ ok: false, text: /claim_tv|function|schema cache/i.test(error.message)
+        ? "כדי לחבר טלוויזיות, מריצים פעם אחת את scripts/021_homes.sql ב-Supabase."
         : "לא נשמר: " + error.message });
       return;
     }
-    if (!data?.length) { setMsg({ ok: false, text: "הקוד לא נמצא. בודקים את המספר שעל המסך (קוד שלא חובר מתחלף אחרי יום)." }); return; }
+    if (!data) { setMsg({ ok: false, text: "הקוד לא נמצא. בודקים את המספר שעל המסך (קוד שלא חובר מתחלף אחרי יום)." }); return; }
     setCode("");
     setMsg({ ok: true, text: "מחובר. תוך כמה שניות הטלוויזיה תציג את המסך, והיא תופיע ברשימה." });
   };

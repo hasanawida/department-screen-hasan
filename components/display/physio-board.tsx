@@ -5,7 +5,8 @@
 // PhysioSummary ו-PhysioList — משמשים גם במסך המחלקה.
 
 import React, { useEffect, useRef, useState } from "react";
-import { EshkolotLogo, Pin, BRAND } from "@/components/orientation/eshkolot-logo";
+import { Pin, BRAND } from "@/components/orientation/eshkolot-logo";
+import { HomeLogo } from "@/components/brand/home-brand";
 import { DAY_NAMES, dayIndexOf, israelDateISO, israelTimeHM, toMinutes } from "@/lib/week";
 import { useFillScale } from "./use-fill";
 import styles from "./board.module.css";
@@ -179,7 +180,7 @@ export default function PhysioBoard({ appts, dateISO, embeddedCu, title = "פי�
     <div className={styles.stage} data-embedded={embeddedCu ? "" : undefined} style={stageStyle} dir="rtl">
       <div className={styles.canvas} style={{ gridTemplateRows: "auto minmax(0, 1fr)" }}>
         <header className={styles.header}>
-          <EshkolotLogo className={styles.logo} />
+          <HomeLogo className={styles.logo} />
           <span className={styles.rule} aria-hidden="true" />
           <div className={styles.dept}>
             <span className={styles.label}>{title}</span>

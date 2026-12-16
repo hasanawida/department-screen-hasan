@@ -13,10 +13,17 @@ export const SCREENS_REFRESH = "refresh";
  * או המחלקות שהתוכן שלהן השתנה (פעילויות, הגדרות המסך, נושא השבוע, השם).
  * בלי אף אחד מהם — כל המסכים מתרעננים.
  */
-export type ScreensRefreshPayload = { weeks?: string[]; tables?: string[]; departments?: string[] };
+export type ScreensRefreshPayload = { weeks?: string[]; tables?: string[]; departments?: string[]; home?: string };
+
+// בית האבות שבו נעשה השינוי (נקבע בעמוד — HomeBrandProvider). מסכים של בית אחר לא מתרעננים בגללו.
+let signalHome: string | null = null;
+export function setSignalHome(id: string | null | undefined) {
+  signalHome = id || null;
+}
 
 /** שליחת האות בלי להצטרף לערוץ — בבקשה רגילה לשרת, ומשם לכל המסכים שמאזינים */
-function send(supabase: SupabaseClient, payload: ScreensRefreshPayload) {
+function send(supabase: SupabaseClient, base: ScreensRefreshPayload) {
+  const payload: ScreensRefreshPayload = signalHome ? { ...base, home: signalHome } : base;
   try {
     const channel = supabase.channel(SCREENS_CHANNEL);
     channel.send({ type: "broadcast", event: SCREENS_REFRESH, payload })
@@ -73,8 +80,10 @@ export function signalDepartments(supabase: SupabaseClient, ids: string[], delay
  */
 export function signalConcerns(
   payload: ScreensRefreshPayload | undefined,
-  opts: { menu: boolean; watchTable?: string; departmentId?: string; shownWeek: (week: unknown) => boolean },
+  opts: { menu: boolean; watchTable?: string; departmentId?: string; homeId?: string | null; shownWeek: (week: unknown) => boolean },
 ): boolean {
+  // שינוי בבית אבות אחר
+  if (payload?.home && opts.homeId && payload.home !== opts.homeId) return false;
   const weeks = payload?.weeks, tables = payload?.tables, departments = payload?.departments;
   if (!Array.isArray(weeks) && !Array.isArray(tables) && !Array.isArray(departments)) return true; // שינוי כללי
   if (Array.isArray(departments) && opts.departmentId && departments.includes(opts.departmentId)) return true;

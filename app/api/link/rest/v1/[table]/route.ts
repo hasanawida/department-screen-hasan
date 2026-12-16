@@ -5,7 +5,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { principalForRequest } from "@/lib/link-access";
 import { checkLinkRequest } from "@/lib/link-policy";
-import { serviceKey, supabaseUrl } from "@/lib/supabase/service";
+import { createServiceClient, serviceKey, supabaseUrl } from "@/lib/supabase/service";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +31,14 @@ async function handle(req: NextRequest, ctx: { params: { table: string } | Promi
   const check = checkLinkRequest(principal, table, method, new URL(req.url).searchParams, body);
   if (!check.ok) return json(check.status, check.message);
 
+  // עדכון שמעביר שורה למחלקה: רק למחלקה של בית האבות של הקישור
+  if (check.departments.length && principal.homeId) {
+    const ids = Array.from(new Set(check.departments));
+    const { data: own, error } = await createServiceClient().from("departments").select("id").in("id", ids).eq("home_id", principal.homeId);
+    if (error) return json(503, "אין חיבור למסד כרגע. מנסים שוב בעוד רגע.");
+    if ((own ?? []).length !== ids.length) return json(403, "אפשר לשמור רק במחלקות של בית האבות של הקישור");
+  }
+
   const headers = new Headers({ apikey: serviceKey(), authorization: "Bearer " + serviceKey() });
   for (const h of REQUEST_HEADERS) {
     const v = req.headers.get(h);
@@ -43,7 +51,7 @@ async function handle(req: NextRequest, ctx: { params: { table: string } | Promi
   const qs = check.params.toString();
   let res: Response;
   try {
-    res = await fetch(`${supabaseUrl()}/rest/v1/${table}${qs ? "?" + qs : ""}`, { method, headers, body, cache: "no-store" });
+    res = await fetch(`${supabaseUrl()}/rest/v1/${table}${qs ? "?" + qs : ""}`, { method, headers, body: check.body, cache: "no-store" });
   } catch {
     return json(503, "אין חיבור למסד כרגע. מנסים שוב בעוד רגע.");
   }

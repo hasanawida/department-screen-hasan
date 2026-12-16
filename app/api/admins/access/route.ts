@@ -23,7 +23,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "זה מנהל ראשי (מוגדר בהגדרות השרת), ותמיד יש לו גישה מלאה." }, { status: 400 });
   }
 
-  const { data: row, error: rowError } = await admin.from("admins").select("email").eq("email", email).maybeSingle();
+  let rowQuery = admin.from("admins").select("email").eq("email", email);
+  if (me.homeId) rowQuery = rowQuery.eq("home_id", me.homeId);
+  const { data: row, error: rowError } = await rowQuery.maybeSingle();
   if (rowError) return NextResponse.json({ error: rowError.message }, { status: 500 });
   if (!row) return NextResponse.json({ error: "המייל הזה לא ברשימת המנהלים" }, { status: 404 });
 

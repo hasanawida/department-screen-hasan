@@ -4,13 +4,17 @@ import { createClient as createAdminClient, type SupabaseClient, type User } fro
 import { createClient } from "@/lib/supabase/server";
 import { accessOfUser } from "@/lib/admin-access-server";
 
-/** המנהל שפונה, אם יש לו גישה מלאה; אחרת — תשובת שגיאה מוכנה */
-export async function requireFullAdmin(): Promise<{ ok: true; user: User } | { ok: false; response: NextResponse }> {
+/**
+ * המנהל שפונה, אם יש לו גישה מלאה; אחרת — תשובת שגיאה מוכנה.
+ * homeId — בית האבות שלו (המנהלים שהוא מנהל הם של הבית הזה בלבד). null — המסד עוד לא הוכן לכמה בתים.
+ */
+export async function requireFullAdmin(): Promise<{ ok: true; user: User; homeId: string | null } | { ok: false; response: NextResponse }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
   if (!accessOfUser(user).full) return { ok: false, response: NextResponse.json({ error: "רק מנהל עם גישה מלאה מנהל את המנהלים" }, { status: 403 }) };
-  return { ok: true, user };
+  const home = await supabase.rpc("my_home");
+  return { ok: true, user, homeId: !home.error && typeof home.data === "string" ? home.data : null };
 }
 
 /** לקוח עם מפתח השרת (רק בשרת). null — המפתח לא מוגדר */

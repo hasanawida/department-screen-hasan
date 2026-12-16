@@ -5,6 +5,8 @@ import { createServiceClient } from "@/lib/supabase/service";
 import OrientationScreenWrapper from "@/components/orientation/orientation-screen-wrapper";
 import { orientationColor } from "@/lib/orientation-color";
 import { parseTranslatedNames, type TranslatedNames } from "@/lib/orientation-names";
+import { HomeBrandProvider } from "@/components/brand/home-brand";
+import { homeById } from "@/lib/homes-server";
 
 // מפתח השרת: החיפוש לפי הקישור המלא (view_token) סגור למי שלא מחובר, וגם שמירת התרגום של השם
 const db = () => createServiceClient();
@@ -91,7 +93,7 @@ const DEFAULT_SETTINGS = {
 export default async function OrientationForDepartment({ by, value }: { by: "view_token" | "code"; value: string }) {
   const { data: dept, error: deptError } = await db()
     .from("departments")
-    .select("id, name, name_ar, name_ru, name_en, color, orientation_color, orientation_settings")
+    .select("id, name, name_ar, name_ru, name_en, color, orientation_color, orientation_settings, home_id")
     .eq(by, value)
     .maybeSingle();
 
@@ -100,6 +102,8 @@ export default async function OrientationForDepartment({ by, value }: { by: "vie
   if (!dept) notFound();
 
   const settings = { ...DEFAULT_SETTINGS, ...(dept.orientation_settings ?? {}) };
+  // בית האבות: הלוגו למעלה, והעיר — למזג האוויר
+  const home = await homeById(db(), dept.home_id);
 
   // שם המחלקה בשפות האחרות — מתורגם פעם אחת ונשמר (רק כשהשם מוצג במסך)
   let translations = { name_ar: dept.name_ar, name_ru: dept.name_ru, name_en: dept.name_en };
@@ -108,6 +112,7 @@ export default async function OrientationForDepartment({ by, value }: { by: "vie
   }
 
   return (
+    <HomeBrandProvider home={home}>
     <OrientationScreenWrapper
       departmentId={dept.id}
       departmentName={dept.name}
@@ -117,5 +122,6 @@ export default async function OrientationForDepartment({ by, value }: { by: "vie
       departmentColor={orientationColor(dept.orientation_color)}
       settings={settings}
     />
+    </HomeBrandProvider>
   );
 }

@@ -28,9 +28,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "זה מנהל ראשי שמוגדר בהגדרות השרת, ולא מוסרים אותו מכאן" }, { status: 400 });
   }
 
-  // הסר מטבלת admins (גורם לחסימה מיידית ב-middleware)
-  const { error: delErr } = await admin.from("admins").delete().eq("email", normalized);
+  // הסר מטבלת admins (גורם לחסימה מיידית ב-middleware) — רק מנהל של הבית הזה
+  let del = admin.from("admins").delete().eq("email", normalized);
+  if (me.homeId) del = del.eq("home_id", me.homeId);
+  const { data: removed, error: delErr } = await del.select("email");
   if (delErr) return NextResponse.json({ error: delErr.message }, { status: 500 });
+  if (me.homeId && !(removed ?? []).length) return NextResponse.json({ error: "המנהל הזה לא נמצא ברשימה של בית האבות" }, { status: 404 });
 
   // החשבון נחסם: בלי זה מנהל שהוסר יכול עדיין להתחבר ישירות למסד הנתונים (לא דרך המערכת) ולשנות נתונים.
   // כשמוסיפים אותו שוב — החסימה מוסרת

@@ -50,7 +50,7 @@ const LANG_LABELS: Record<string, string> = {
 const ALL_LANGS = ["he", "ar", "ru", "en"];
 
 const SECTION_LABELS: { key: keyof OrientationSettings; label: string }[] = [
-  { key: "show_logo",         label: "הלוגו של אשכולות (למעלה)" },
+  { key: "show_logo",         label: "הלוגו של בית האבות (למעלה)" },
   { key: "show_department",   label: "שם המחלקה (למעלה)" },
   { key: "show_calming",      label: "מסר מרגיע" },
   { key: "show_weather",      label: "מזג אוויר" },

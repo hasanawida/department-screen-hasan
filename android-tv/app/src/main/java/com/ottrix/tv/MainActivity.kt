@@ -59,6 +59,10 @@ class MainActivity : Activity() {
 
     companion object {
         const val EXTRA_FROM_BOOT = "from_boot"
+        /** נפתחה מחדש אחרי קריסה (ראו App) */
+        const val EXTRA_FROM_CRASH = "from_crash"
+        /** לבדיקה אוטומטית: קריסה מכוונת (רק בטלוויזיה שלא חוברה) — לוודא שהאפליקציה עולה מחדש לבד */
+        const val EXTRA_SELFTEST_CRASH = "selftest_crash"
         /** לבדיקה אוטומטית (אמולטור): להציג כתובת מסוימת בלי חיבור */
         const val EXTRA_TEST_PATH = "test_path"
         private const val TAG = "OttrixTV"
@@ -121,9 +125,15 @@ class MainActivity : Activity() {
         buildUi()
         hideSystemBars()
         registerSignals()
-        event(if (intent?.hasExtra(EXTRA_FROM_BOOT) == true) "boot" else "app_start")
+        App.takeCrashInfo(this)?.let { event("crash", it) }
+        event(when {
+            intent?.hasExtra(EXTRA_FROM_BOOT) == true -> "boot"
+            intent?.getBooleanExtra(EXTRA_FROM_CRASH, false) == true -> "restart"
+            else -> "app_start"
+        })
         testPath = intent?.getStringExtra(EXTRA_TEST_PATH)?.takeIf { validPath(it) }
         start()
+        selfTestCrash(intent)
         main.postDelayed(heartbeat, PING_MS)
         main.postDelayed(watchdog, WATCH_MS)
     }
@@ -134,6 +144,13 @@ class MainActivity : Activity() {
         intent.getStringExtra(EXTRA_TEST_PATH)?.takeIf { validPath(it) }?.let {
             testPath = it
             showScreen(it)
+        }
+        selfTestCrash(intent)
+    }
+
+    private fun selfTestCrash(i: Intent?) {
+        if (i?.getBooleanExtra(EXTRA_SELFTEST_CRASH, false) == true && store.token == null) {
+            main.postDelayed({ throw IllegalStateException("selftest crash") }, 2_000)
         }
     }
 

@@ -151,6 +151,9 @@ const EVENT_TEXT: Record<string, string> = {
   app_start: "האפליקציה נפתחה",
   boot: "המכשיר הופעל",
   paired: "חובר",
+  unpaired: "נותקה",
+  crash: "האפליקציה קרסה",
+  restart: "האפליקציה עלתה מחדש",
 };
 const RELOAD_REASON: Record<string, string> = {
   stale: "הדף נתקע", hung: "הדף לא הגיב", admin: "מהניהול", error: "אחרי תקלה", menu: "מהשלט", wake: "אחרי שהמסך נדלק",

@@ -1,11 +1,11 @@
 {
-  "name": "מערכת המחלקה",
-  "short_name": "מחלקה",
-  "description": "מערכת ניהול מחלקה לבית אבות",
+  "name": "אוטריקס",
+  "short_name": "אוטריקס",
+  "description": "ניהול המסכים של בית האבות",
   "start_url": "/admin",
   "display": "standalone",
-  "background_color": "#F6F2EE",
-  "theme_color": "#3F2F2D",
+  "background_color": "#F3F7F7",
+  "theme_color": "#0C3E4F",
   "orientation": "any",
   "lang": "he",
   "icons": [

@@ -49,8 +49,8 @@ export default function HomesManager({ homes, currentId, ready }: { homes: HomeR
 
   return (
     <PageShell
-      title="בתי אבות"
-      subtitle="כל בית רואה רק את הנתונים שלו: מחלקות, דיירים, תפריט ומסכים. כאן מוסיפים בית, ועוברים בין הבתים."
+      title="בתי האבות"
+      subtitle="בוחרים בית כדי להיכנס לניהול שלו, או מוסיפים בית חדש. כל בית רואה רק את הנתונים שלו."
     >
       {!ready && (
         <p className="mb-5 rounded-2xl bg-[#FFF4D6] p-4 text-[15px] leading-relaxed">
@@ -83,7 +83,7 @@ export default function HomesManager({ homes, currentId, ready }: { homes: HomeR
                 </div>
               </div>
               {h.id === currentId && (
-                <span className="shrink-0 rounded-full bg-[#E3ECE7] px-3 py-1 text-xs font-semibold text-[#2F5544]">אתה כאן</span>
+                <span className="shrink-0 rounded-full bg-[#E3ECE7] px-3 py-1 text-xs font-semibold text-[#2F5544]">הבית האחרון שנכנסת אליו</span>
               )}
             </div>
 
@@ -97,10 +97,15 @@ export default function HomesManager({ homes, currentId, ready }: { homes: HomeR
             )}
 
             <div className="mt-4 flex flex-wrap gap-2">
-              {h.id !== currentId && (
+              {h.id === currentId ? (
+                <a className={btnPrimary} href="/admin">
+                  <Hotel className="h-4 w-4" />
+                  כניסה לבית
+                </a>
+              ) : (
                 <button type="button" className={btnPrimary} disabled={!!switching} onClick={() => switchTo(h.id)}>
                   {switching === h.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Hotel className="h-4 w-4" />}
-                  מעבר לבית הזה
+                  כניסה לבית
                 </button>
               )}
               <button type="button" className={btnGhost} onClick={() => { setDeleting(null); setEditing(editing === h.id ? null : h.id); }}>

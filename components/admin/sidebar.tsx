@@ -55,10 +55,21 @@ const GROUPS: { title?: string; items: Item[] }[] = [
   },
 ]
 
-/** הבעלים של המערכת: בתי האבות, ומעבר ביניהם */
+/** הבעלים של המערכת: כל בתי האבות (בראש התפריט) */
 const OWNER_GROUP: { title?: string; items: Item[] } = {
   title: "אוטריקס",
-  items: [{ href: "/admin/homes", label: "בתי אבות", icon: Hotel }],
+  items: [{ href: "/admin/homes", label: "כל בתי האבות", icon: Hotel }],
+}
+
+/** הסמל והשם של אוטריקס — בעמוד בתי האבות, שמעל כל הבתים */
+function OttrixBrand({ small = false }: { small?: boolean }) {
+  return (
+    <span className="flex items-center gap-2.5">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/brand/ottrix-mark.png" alt="" className={(small ? "h-8 w-8" : "h-10 w-10") + " rounded-xl"} />
+      <span className={(small ? "text-lg" : "text-xl") + " font-extrabold tracking-tight text-[#0C3E4F]"}>אוטריקס</span>
+    </span>
+  )
 }
 
 export function AdminSidebar({ userEmail, access = FULL_ACCESS, home = null, homes = null }: {
@@ -119,7 +130,10 @@ export function AdminSidebar({ userEmail, access = FULL_ACCESS, home = null, hom
       // מי שמורשה רק לתמונות המנות רואה בעמוד האייקונים רק אותן
       .map(item => (item.href === "/admin/icons" && !canSection(access, "icons") ? { ...item, label: "תמונות המנות" } : item)),
   })).filter(g => g.items.length)
-  if (homes) groups.push(OWNER_GROUP)
+  // הבעלים: "כל בתי האבות" בראש התפריט. בעמוד בתי האבות עצמו — רק הוא (עוד לא נכנסו לבית)
+  const platform = !!homes && (pathname === "/admin/homes" || pathname.startsWith("/admin/homes/"))
+  if (platform) groups.splice(0, groups.length, { ...OWNER_GROUP, title: undefined })
+  else if (homes) groups.unshift(OWNER_GROUP)
 
   const nav = (
     <nav className="flex-1 overflow-y-auto px-3 pb-4" aria-label="ניהול">
@@ -170,7 +184,9 @@ export function AdminSidebar({ userEmail, access = FULL_ACCESS, home = null, hom
     <>
       {/* טלפון / מסך צר */}
       <div className="sticky top-0 z-30 flex items-center justify-between border-b border-[#3F2F2D]/10 bg-white px-4 py-2.5 md:hidden print:hidden">
-        <Link href="/admin" aria-label="לוח בקרה"><HomeLogo home={home} className="h-8 w-auto max-w-[180px]" /></Link>
+        {platform
+          ? <Link href="/admin/homes" aria-label="כל בתי האבות"><OttrixBrand small /></Link>
+          : <Link href="/admin" aria-label="לוח בקרה"><HomeLogo home={home} className="h-8 w-auto max-w-[180px]" /></Link>}
         <button type="button" aria-label="תפריט" aria-expanded={open} onClick={() => setOpen(true)} className="rounded-xl p-2 hover:bg-[#E3ECE7]">
           <Menu className="h-6 w-6" />
         </button>
@@ -180,10 +196,10 @@ export function AdminSidebar({ userEmail, access = FULL_ACCESS, home = null, hom
           <button type="button" aria-label="סגירה" className="absolute inset-0 bg-[#3F2F2D]/40" onClick={() => setOpen(false)} />
           <aside className="absolute inset-y-0 right-0 flex w-[280px] flex-col bg-white shadow-xl">
             <div className="flex items-center justify-between px-5 py-4">
-              <HomeLogo home={home} className="h-9 w-auto max-w-[180px]" />
+              {platform ? <OttrixBrand small /> : <HomeLogo home={home} className="h-9 w-auto max-w-[180px]" />}
               <button type="button" aria-label="סגירה" onClick={() => setOpen(false)} className="rounded-xl p-2 hover:bg-[#E3ECE7]"><X className="h-5 w-5" /></button>
             </div>
-            {homePicker}
+            {!platform && homePicker}
             {nav}
             {footer}
           </aside>
@@ -192,11 +208,18 @@ export function AdminSidebar({ userEmail, access = FULL_ACCESS, home = null, hom
 
       {/* מחשב */}
       <aside className="sticky top-0 hidden h-screen w-[260px] shrink-0 flex-col border-l border-[#3F2F2D]/10 bg-white md:flex print:hidden">
-        <Link href="/admin" className="block px-6 pb-3 pt-5" aria-label="לוח בקרה">
-          <HomeLogo home={home} className="h-10 w-auto max-w-[200px]" />
-          <div className="mt-1.5 text-sm font-semibold text-[#3F2F2D]/60">ניהול המסכים</div>
-        </Link>
-        {homePicker}
+        {platform ? (
+          <Link href="/admin/homes" className="block px-6 pb-3 pt-5" aria-label="כל בתי האבות">
+            <OttrixBrand />
+            <div className="mt-1.5 text-sm font-semibold text-[#3F2F2D]/60">בתי האבות</div>
+          </Link>
+        ) : (
+          <Link href="/admin" className="block px-6 pb-3 pt-5" aria-label="לוח בקרה">
+            <HomeLogo home={home} className="h-10 w-auto max-w-[200px]" />
+            <div className="mt-1.5 text-sm font-semibold text-[#3F2F2D]/60">ניהול המסכים</div>
+          </Link>
+        )}
+        {!platform && homePicker}
         {nav}
         {footer}
       </aside>

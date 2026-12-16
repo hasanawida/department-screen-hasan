@@ -42,7 +42,9 @@ function LoginForm() {
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const searchParams = useSearchParams()
-  const redirectTo = safeRedirect(searchParams.get('redirectTo') || '')
+  // בלי עמוד לחזור אליו: לניהול (והבעלים של המערכת — לרשימת בתי האבות, ראו app/admin/page)
+  const back = searchParams.get('redirectTo')
+  const redirectTo = back ? safeRedirect(back) : '/admin?from=login'
   const notAllowed = searchParams.get('error') === 'not_allowed'
 
   const handleLogin = async (e: React.FormEvent) => {

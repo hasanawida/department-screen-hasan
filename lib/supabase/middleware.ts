@@ -54,6 +54,8 @@ export async function updateSession(request: NextRequest) {
   // רק כשעוד לא הוגדר אף מנהל (אין ADMIN_EMAILS והטבלה ריקה) כל משתמש מחובר נכנס,
   // כדי שאפשר יהיה להגדיר את המנהל הראשון. מרגע שהוגדר מנהל אחד — הכניסה נעולה לכל השאר.
   let isAllowedUser = false
+  // הבעלים של המערכת (ADMIN_EMAILS): מכאן נכנסים לכל בתי האבות
+  const isOwner = !!user?.email && envAdminEmails().includes(user.email.toLowerCase())
   // הבדיקה מול המסד נכשלה (תקלה רגעית) — אז לא יודעים, ולא מנתקים בגלל זה מנהל אמיתי
   let lookupFailed = false
   // מה מותר למנהל הזה: גישה מלאה, או רק חלקים / מחלקות שנבחרו לו בעמוד "מנהלי מערכת"
@@ -141,7 +143,7 @@ export async function updateSession(request: NextRequest) {
         return res
       }
     }
-    return redirectTo('/admin')
+    return redirectTo(isOwner ? '/admin/homes' : '/admin')
   }
 
   return supabaseResponse

@@ -3,6 +3,8 @@
 export type ScreenKind = "department" | "orientation" | "physio";
 
 export type DeviceInfo = {
+  /** טלוויזיה עם האפליקציה: כל כמה שניות היא מדווחת (בלי זה — כל דקה) */
+  pingSeconds?: number;
   platform?: string;
   browser?: string;
   screen?: string;
@@ -29,7 +31,15 @@ export const ONLINE_MS = 3 * 60 * 1000;
 /** כל כמה זמן המסך מדווח */
 export const PING_MS = 60 * 1000;
 
-export const isOnline = (d: Pick<ScreenDevice, "last_seen">, now: number) => now - new Date(d.last_seen).getTime() < ONLINE_MS;
+/** כל כמה זמן המסך הזה מדווח */
+const pingMsOf = (d: { info?: DeviceInfo | null }) => {
+  const s = d.info?.pingSeconds;
+  return typeof s === "number" && s > 0 ? s * 1000 : PING_MS;
+};
+
+/** מחובר: דיווח לאחרונה (שלושה דיווחים שלא הגיעו — כבר לא) */
+export const isOnline = (d: Pick<ScreenDevice, "last_seen"> & { info?: DeviceInfo | null }, now: number) =>
+  now - new Date(d.last_seen).getTime() < Math.max(ONLINE_MS, 3 * pingMsOf(d));
 
 /** מסך "תקוע": לא דיווח 10 דקות, אחרי שפעל ברציפות לפחות חצי שעה */
 const STUCK_AFTER_MS = 10 * 60 * 1000;
@@ -48,7 +58,7 @@ export function stuckScreens(devices: ScreenDevice[], now: number): ScreenDevice
     .filter(d => {
       const last = t(d.last_seen);
       const silent = now - last;
-      if (silent < STUCK_AFTER_MS || silent > FORGET_AFTER_MS) return false;
+      if (silent < Math.max(STUCK_AFTER_MS, 4 * pingMsOf(d)) || silent > FORGET_AFTER_MS) return false;
       if (last - t(d.loaded_at) < RAN_AT_LEAST_MS) return false;
       const sameScreen = (o: ScreenDevice) => o.kind === d.kind && o.department_id === d.department_id
         && (o.info?.platform ?? "") === (d.info?.platform ?? "") && (o.info?.screen ?? "") === (d.info?.screen ?? "");

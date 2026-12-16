@@ -60,6 +60,14 @@ export function cleanEvents(x: unknown): TvEvent[] {
 }
 
 /** מה שנכתב בטבלת המסכים: אותם שדות כמו מסך בדפדפן, ועוד הפרטים של האפליקציה */
+/**
+ * כל כמה שניות הטלוויזיה מדווחת (האפליקציה מקבלת את זה בכל דיווח, מגרסה 0.1.7).
+ * כשיהיו הרבה טלוויזיות — מעלים ל-300 (פעם בחמש דקות) וזה עובר לכולן לבד, בלי להתקין מחדש.
+ * פקודות מהניהול (רענון, מעבר מחלקה) מגיעות מיד בכל מקרה — דרך החיבור החי של הלוח.
+ * אפשר גם בלי לשנות קוד: משתנה הסביבה TV_PING_SECONDS בשרת.
+ */
+export const TV_PING_SECONDS = Math.min(600, Math.max(30, Math.round(Number(process.env.TV_PING_SECONDS) || 60)));
+
 export function screenInfo(info: Record<string, string | number | boolean | null>, recent: TvEvent[]) {
   const n = (k: string) => (typeof info[k] === "number" ? (info[k] as number) : 0);
   const size = (w: number, h: number) => (w && h ? `${w}×${h}` : undefined);
@@ -71,6 +79,8 @@ export function screenInfo(info: Record<string, string | number | boolean | null
     view: size(n("viewW"), n("viewH")),
     portrait: n("viewH") > n("viewW"),
     app: "tv",
+    // כדי שהניהול ידע אחרי כמה זמן בלי דיווח הטלוויזיה כבר לא מחוברת
+    pingSeconds: TV_PING_SECONDS,
     recent: recent.slice(-6),
   };
 }

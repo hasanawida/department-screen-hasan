@@ -5,7 +5,7 @@
 // המסכים ובהתראה של לוח הבקרה כמו כל מסך, ו"רענון" מהניהול מגיע אליה בתשובה — גם כשהדף עצמו תקוע.
 
 import { createServiceClient } from "@/lib/supabase/service";
-import { cleanEvents, cleanInfo, isToken, isTvKind, json, missingTable, screenInfo, sha256, tvRowId, tvScreenPath, type TvEvent } from "@/lib/tv";
+import { TV_PING_SECONDS, cleanEvents, cleanInfo, isToken, isTvKind, json, missingTable, screenInfo, sha256, tvRowId, tvScreenPath, type TvEvent } from "@/lib/tv";
 
 export const dynamic = "force-dynamic";
 
@@ -56,7 +56,11 @@ export async function POST(req: Request) {
       reload = !!(ping.data as { reload?: boolean } | null)?.reload;
     }
 
-    return json({ status: "ok", path, reload, command: tv.command ?? null, rowId, name: dept?.name ?? null, label: tv.label ?? null });
+    return json({
+      status: "ok", path, reload, command: tv.command ?? null, rowId, name: dept?.name ?? null, label: tv.label ?? null,
+      // קצב הדיווח נקבע בשרת (lib/tv): משנים כאן, וכל הטלוויזיות מתעדכנות בדיווח הבא שלהן
+      pingSeconds: TV_PING_SECONDS,
+    });
   } catch {
     return json({ error: "db" }, 503);
   }

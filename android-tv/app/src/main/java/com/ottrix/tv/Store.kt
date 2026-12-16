@@ -33,6 +33,11 @@ class Store(context: Context) {
         get() = p.getString("department", null)
         set(v) = p.edit().putString("department", v).apply()
 
+    /** כל כמה שניות לדווח לשרת (השרת קובע; 0 — עוד לא קבע) */
+    var pingSeconds: Int
+        get() = p.getInt("ping_seconds", 0)
+        set(v) = p.edit().putInt("ping_seconds", v).apply()
+
     /** עד מתי לא לחזור ללוח (אחרי יציאה מכוונת מהתפריט) */
     var returnPausedUntil: Long
         get() = p.getLong("return_paused_until", 0)

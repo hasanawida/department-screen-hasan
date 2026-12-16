@@ -38,6 +38,18 @@ sleep 100
 adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -2 > shots/resumed-after-comeback.txt
 adb exec-out screencap -p > shots/5a-after-home.png
 
+# הטלוויזיה כובתה בשלט, ונדלקה על מסך הבית במקום על הלוח — הלוח צריך לחזור לבד
+adb shell input keyevent KEYCODE_SLEEP
+sleep 5
+adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME > /dev/null
+sleep 3
+adb shell input keyevent KEYCODE_WAKEUP
+sleep 8
+adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -2 > shots/resumed-after-wake.txt
+sleep 100
+adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -2 > shots/resumed-after-wake-return.txt
+adb exec-out screencap -p > shots/5b-after-wake.png
+
 # קריסה: האפליקציה צריכה לעלות מחדש לבד
 adb shell am start -n com.ottrix.tv/.MainActivity --ez selftest_crash true
 sleep 25

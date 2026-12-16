@@ -9,7 +9,8 @@ import { Check, ChevronDown, Copy, ExternalLink, Pencil, RefreshCw, Settings, Tr
 import { createClient } from "@/lib/supabase/client";
 import { reloadDepartmentScreens } from "@/lib/screens";
 import { btnGhost, inputCls } from "@/components/admin/brand-ui";
-import { deviceName, isOnline, stuckScreens, whenText, type ScreenDevice, type ScreenKind } from "@/lib/screen-devices";
+import { deviceName, isOnline, isTvRow, stuckScreens, tvDetails, tvIdOfRow, whenText, type ScreenDevice, type ScreenKind } from "@/lib/screen-devices";
+import TvPair from "@/components/admin/tv-pair";
 
 export type ScreenItem = {
   /** מזהה המחלקה */
@@ -121,9 +122,23 @@ export default function ScreensPanel({ kind, items, otherKinds = [] }: {
 
   const remove = async (d: ScreenDevice) => {
     setDevices(ds => ds.filter(x => x.id !== d.id));
+    // טלוויזיה עם האפליקציה: גם מנתקים אותה. כשהיא תידלק, היא תציג קוד חיבור חדש
+    if (isTvRow(d)) await supabase.from("tv_devices").delete().eq("id", tvIdOfRow(d));
     const { error } = await supabase.from("screen_devices").delete().eq("id", d.id);
     if (error) { say(d.id, "המסך לא הוסר. בדקו את החיבור."); load(); }
   };
+
+  /** טלוויזיה עם האפליקציה: מעבר למחלקה אחרת. האפליקציה עוברת בדיווח הבא שלה — מבקשים ממנה לדווח מיד */
+  const moveTv = async (d: ScreenDevice, departmentId: string) => {
+    const { error } = await supabase.from("tv_devices").update({ department_id: departmentId }).eq("id", tvIdOfRow(d));
+    if (error) { say(d.id, "הטלוויזיה לא הועברה. בדקו את החיבור."); return; }
+    await supabase.rpc("screen_reload", { p_ids: [d.id] });
+    say(d.id, "הועברה. תוך כמה שניות הטלוויזיה תציג את המחלקה החדשה.");
+    setTimeout(load, 5000);
+  };
+  const tvTools = (d: ScreenDevice) => isTvRow(d)
+    ? { departments: items.map(i => ({ id: i.id, name: i.name })), onMove: (id: string) => moveTv(d, id) }
+    : undefined;
 
   const mine = devices.filter(d => d.kind === kind);
   // מסכים שהפסיקו לדווח באמצע העבודה: רענון מרחוק לא יגיע אליהם
@@ -167,6 +182,11 @@ export default function ScreensPanel({ kind, items, otherKinds = [] }: {
         )}
         {flash?.key === "all" && <p role="status" className="w-full text-sm font-semibold text-[#5A826F]">{flash.text}</p>}
       </section>
+
+      {!missingTable && (
+        <TvPair items={items.map(i => ({ id: i.id, name: i.name }))} defaultKind={kind}
+          kinds={[kind, ...otherKinds.filter((k): k is "physio" => k === "physio")]} />
+      )}
 
       {/* מחלקות */}
       <div className="space-y-3">
@@ -233,7 +253,7 @@ export default function ScreensPanel({ kind, items, otherKinds = [] }: {
                     <ul className="mt-2 divide-y divide-[#3F2F2D]/10 rounded-xl border border-[#3F2F2D]/10">
                       {list.map(d => (
                         <DeviceRow key={d.id} d={d} now={now} editing={editing} setEditing={setEditing} saveLabel={saveLabel} stuck={stuckIds.has(d.id)}
-                          onReload={() => reload(d.id, [d.id])} onRemove={() => remove(d)} flash={flash?.key === d.id ? flash.text : null} />
+                          tv={tvTools(d)} onReload={() => reload(d.id, [d.id])} onRemove={() => remove(d)} flash={flash?.key === d.id ? flash.text : null} />
                       ))}
                     </ul>
                   )}
@@ -251,7 +271,7 @@ export default function ScreensPanel({ kind, items, otherKinds = [] }: {
           <ul className="divide-y divide-[#3F2F2D]/10 rounded-xl border border-[#3F2F2D]/10">
             {others.map(d => (
               <DeviceRow key={d.id} d={d} now={now} editing={editing} setEditing={setEditing} saveLabel={saveLabel} stuck={stuckIds.has(d.id)}
-                extra={KIND_LABEL[d.kind] + " · " + (deptName(d.department_id) ?? "כל המחלקות")}
+                tv={tvTools(d)} extra={KIND_LABEL[d.kind] + " · " + (deptName(d.department_id) ?? "כל המחלקות")}
                 onReload={() => reload(d.id, [d.id])} onRemove={() => remove(d)} flash={flash?.key === d.id ? flash.text : null} />
             ))}
           </ul>
@@ -263,11 +283,13 @@ export default function ScreensPanel({ kind, items, otherKinds = [] }: {
   );
 }
 
-function DeviceRow({ d, now, editing, setEditing, saveLabel, onReload, onRemove, flash, extra, stuck = false }: {
+function DeviceRow({ d, now, editing, setEditing, saveLabel, onReload, onRemove, flash, extra, stuck = false, tv }: {
   d: ScreenDevice;
   now: number;
   /** הפסיק לדווח באמצע העבודה (ראו stuckScreens) */
   stuck?: boolean;
+  /** טלוויזיה עם האפליקציה: מעבר למחלקה אחרת */
+  tv?: { departments: { id: string; name: string }[]; onMove: (departmentId: string) => void };
   editing: { id: string; value: string } | null;
   setEditing: (e: { id: string; value: string } | null) => void;
   saveLabel: () => void;
@@ -307,6 +329,16 @@ function DeviceRow({ d, now, editing, setEditing, saveLabel, onReload, onRemove,
           </div>
         )}
         <div className="text-sm text-[#3F2F2D]/60">{meta}</div>
+        {tv && (() => {
+          const t = tvDetails(d.info);
+          return (
+            <>
+              {t.details && <div className="text-sm text-[#3F2F2D]/60">{t.details}</div>}
+              {t.recent && <div className="text-xs text-[#3F2F2D]/55">אחרונים: {t.recent}</div>}
+              {t.warnings.map(w => <div key={w} className="text-sm font-semibold text-[#8a5a00]">{w}</div>)}
+            </>
+          );
+        })()}
         {stuck && (
           <div className="text-sm font-semibold text-[#7a2e22]">
             הפסיק לדווח באמצע העבודה, כנראה נתקע או שהסטרימר נרדם. רענון מרחוק לא יגיע אליו: מרעננים בטלוויזיה עצמה.
@@ -314,6 +346,13 @@ function DeviceRow({ d, now, editing, setEditing, saveLabel, onReload, onRemove,
         )}
         {flash && <div role="status" className="text-sm font-semibold text-[#5A826F]">{flash}</div>}
       </div>
+      {tv && tv.departments.length > 1 && (
+        <select aria-label={"העברת " + deviceName(d) + " למחלקה אחרת"} value="" onChange={e => { if (e.target.value) tv.onMove(e.target.value); }}
+          className="rounded-lg border border-[#3F2F2D]/15 bg-white px-2 py-1.5 text-sm font-semibold text-[#3F2F2D]/80">
+          <option value="">העברה ל…</option>
+          {tv.departments.filter(x => x.id !== d.department_id).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+        </select>
+      )}
       {on ? (
         <button type="button" onClick={onReload} className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-[#5A826F] hover:bg-[#E3ECE7]">
           <RefreshCw className="h-4 w-4" /> רענון

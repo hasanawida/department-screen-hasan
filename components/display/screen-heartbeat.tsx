@@ -16,10 +16,37 @@ const supabase = createClient(
 
 const random = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
 
+/** בתוך האפליקציה לטלוויזיה (אשכולות TV): היא מדווחת על עצמה, גם כשהדף תקוע */
+type TvApp = { rowId?: () => string; pingNow?: () => void };
+const tvApp = (): TvApp | null => {
+  const app = (window as unknown as { EshkolotTV?: TvApp }).EshkolotTV;
+  return app && typeof app.pingNow === "function" ? app : null;
+};
+
 export default function ScreenHeartbeat({ kind, departmentId }: { kind: ScreenKind; departmentId?: string | null }) {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.has("preview") || window.self !== window.top) return;
+
+    // באפליקציה: הדף לא נרשם כמסך נוסף. רק כשמבקשים "רענון" בניהול — מבקשים מהאפליקציה לדווח מיד,
+    // והתשובה לדיווח שלה היא שטוענת את הדף מחדש (בלי לחכות לדיווח הבא, עד דקה)
+    const app = tvApp();
+    if (app) {
+      const row = String(app.rowId?.() || "");
+      if (!row) return;
+      let last: string | null = null;
+      const channel = supabase
+        .channel("screen-device-" + row)
+        .on("postgres_changes" as any, { event: "UPDATE", schema: "public", table: "screen_devices", filter: `id=eq.${row}` },
+          (payload: any) => {
+            const req: string | null = payload.new?.reload_requested_at ?? null;
+            if (!req || req === last) return;
+            last = req;
+            app.pingNow?.();
+          })
+        .subscribe();
+      return () => { supabase.removeChannel(channel); };
+    }
 
     const device = deviceId();
     const rowId = deviceRowId(device, kind, departmentId);

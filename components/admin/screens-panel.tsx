@@ -368,32 +368,32 @@ function DeviceRow({ d, now, editing, setEditing, saveLabel, onReload, onRemove,
 
 /** הוראות קצרות להתקנה על סטרימר */
 function InstallHelp({ kind }: { kind: Exclude<ScreenKind, "physio"> }) {
+  const [host, setHost] = useState("");
+  useEffect(() => setHost(window.location.host), []);
   return (
     <details className="group rounded-2xl bg-white p-5 shadow-[0_1px_2px_rgba(63,47,45,0.06)]">
       <summary className="flex cursor-pointer list-none items-center gap-2 text-lg font-bold">
         <ChevronDown className="h-5 w-5 rotate-90 transition-transform group-open:rotate-0" />
-        איך מחברים טלוויזיה (סטרימר)
+        איך מחברים טלוויזיה
       </summary>
       <ol className="mt-3 list-decimal space-y-2 ps-6 text-[15px] leading-relaxed">
-        <li>סטרימר Android TV / Google TV או Fire TV, מחובר ל-HDMI בטלוויזיה ולרשת ה-Wi-Fi.</li>
-        <li>מתקינים בו את האפליקציה <b>Fully Kiosk Browser</b>.</li>
+        <li>טלוויזיה עם Google TV / Android TV, או סטרימר כזה מחובר ל-HDMI. מחוברת לרשת (Wi-Fi או כבל).</li>
         <li>
-          ב-<b>Start URL</b> מדביקים את &quot;הקישור לטלוויזיה&quot; של המחלקה
-          {kind === "orientation" ? " (קישור קצר, נוח להקליד בשלט)." : "."}
+          מתקינים מחנות Google Play של הטלוויזיה את <b>Downloader</b>, ובה מקלידים{" "}
+          <span dir="ltr" className="font-mono">{host || "…"}/tv</span>. האפליקציה <b>אוטריקס TV</b> יורדת;
+          מאשרים את ההתקנה (אם הטלוויזיה שואלת — מאשרים ל-Downloader להתקין אפליקציות).
         </li>
+        <li>פותחים את אוטריקס TV. מופיע קוד של 6 ספרות: מקלידים אותו בכרטיס &quot;חיבור טלוויזיה עם האפליקציה&quot; שלמעלה ובוחרים מחלקה.</li>
+        <li>בשלט: לחיצה ארוכה על OK ← &quot;אישור פתיחה אוטומטית&quot;, כדי שהאפליקציה תעלה לבד אחרי הפסקת חשמל.</li>
         <li>
-          בהגדרות של Fully מפעילים: הפעלה אוטומטית כשהמכשיר נדלק, מסך תמיד דולק (<span dir="ltr">Keep Screen On</span>),
-          וב-<span dir="ltr">Web Auto Reload</span>: טעינה מחדש כשהמסך נדלק (<span dir="ltr">Auto Reload on Screen On</span>)
-          וכשהרשת חוזרת (<span dir="ltr">Auto Reload on Network Reconnect</span>).
+          בהגדרות של הטלוויזיה או הסטרימר מכבים את הכיבוי האוטומטי: מערכת ← חשמל ואנרגיה ← כיבוי כשאין פעילות ← אף פעם
+          (השמות משתנים מדגם לדגם). אחרת המכשיר נרדם אחרי כמה שעות בלי לחיצה על השלט.
         </li>
-        <li>
-          בהגדרות של הסטרימר מכבים את החיסכון בחשמל: מערכת ← חשמל ואנרגיה ← כיבוי כשאין פעילות ← אף פעם
-          (השמות משתנים מדגם לדגם). אחרת הסטרימר נרדם אחרי כמה שעות בלי לחיצה על השלט, גם כש-Fully מבקש שהמסך יישאר דולק.
-        </li>
-        <li>בטלוויזיה מכבים את שומר המסך ואת טיימר השינה, ומפעילים HDMI-CEC.</li>
-        <li>תוך דקה המסך מופיע כאן כ&quot;מחובר&quot;. אפשר לתת לו שם (העיפרון), ולרענן אותו מכאן בכל רגע.</li>
+        <li>תוך דקה הטלוויזיה מופיעה כאן כ&quot;מחובר&quot;, עם פרטי המכשיר והאזהרות שלו. אפשר לתת לה שם (העיפרון), לרענן ולהעביר למחלקה אחרת.</li>
       </ol>
       <p className="mt-3 text-sm text-[#3F2F2D]/60">
+        אפשר גם בלי האפליקציה: דפדפן כמו Fully Kiosk, עם &quot;הקישור לטלוויזיה&quot; של המחלקה
+        {kind === "orientation" ? " (קישור קצר, נוח להקליד בשלט)" : ""}. אז ההגנה מפני מסך תקוע והדיווח מהמכשיר חלקיים.
         &quot;פתיחת המסך&quot; מהעמוד הזה מציגה את המסך בלי לרשום את המחשב שלך כמסך.
       </p>
     </details>

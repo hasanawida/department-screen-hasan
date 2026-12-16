@@ -39,6 +39,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import org.json.JSONArray
@@ -64,10 +65,14 @@ class MainActivity : Activity() {
         private const val PING_MS = 60_000L
         private const val WATCH_MS = 30_000L
         private const val STALE_SEC = 90L
+        /** הרקע של הלוח (מאחורי הדף, בזמן שהוא נטען) */
         private val PAPER = Color.parseColor("#F6F2EE")
-        private val INK = Color.parseColor("#3F2F2D")
-        private val SAGE = Color.parseColor("#5A826F")
-        private val MUTED = Color.parseColor("#8C7F7D")
+        /** המסכים של האפליקציה עצמה (חיבור, הודעות, פרטי המכשיר) — בצבעים של הלוגו */
+        private val NIGHT = Color.parseColor("#1B404E")
+        private val WHITE = Color.parseColor("#F2F5F6")
+        private val TEAL = Color.parseColor("#41B4A8")
+        private val SOFT = Color.parseColor("#D3E0E4")
+        private val MUTED = Color.parseColor("#8FA9B2")
         private val SCREEN_PATH = Regex("^/(display|o)/[A-Za-z0-9%._~-]+(\\?preview=1)?$")
         private val PHYSIO_PATH = Regex("^/physio(\\?dept=[A-Za-z0-9%._~-]+)?$")
         fun validPath(p: String?): Boolean = p != null && (SCREEN_PATH.matches(p) || PHYSIO_PATH.matches(p))
@@ -691,15 +696,21 @@ class MainActivity : Activity() {
         overlay = LinearLayout(this)
         overlay.orientation = LinearLayout.VERTICAL
         overlay.gravity = Gravity.CENTER
-        overlay.setBackgroundColor(PAPER)
+        overlay.setBackgroundColor(NIGHT)
         overlay.layoutDirection = View.LAYOUT_DIRECTION_RTL
         overlay.setPadding(dp(48), dp(24), dp(48), dp(24))
-        titleView = label(30f, true, INK)
-        codeView = label(76f, true, SAGE)
+        val logo = ImageView(this)
+        logo.setImageResource(R.drawable.logo_wide)
+        logo.adjustViewBounds = true
+        logo.scaleType = ImageView.ScaleType.FIT_CENTER
+        logo.contentDescription = "Ottrix TV"
+        overlay.addView(logo, LinearLayout.LayoutParams(dp(400), ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(4) })
+        titleView = label(30f, true, WHITE)
+        codeView = label(76f, true, TEAL)
         codeView.textDirection = View.TEXT_DIRECTION_LTR
         codeView.letterSpacing = 0.12f
         codeView.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-        bodyView = label(20f, false, INK)
+        bodyView = label(20f, false, SOFT)
         footView = label(14f, false, MUTED)
         overlay.addView(titleView)
         overlay.addView(codeView)

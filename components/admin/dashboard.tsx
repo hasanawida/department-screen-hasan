@@ -5,6 +5,8 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { CalendarDays, CalendarRange, ExternalLink, HeartPulse, Settings2, UtensilsCrossed } from "lucide-react"
 import { activitiesByDay, addDaysISO, israelDateISO, israelTimeHM, weekStartISO, type ActivityRow } from "@/lib/week"
 import { FULL_ACCESS, SECTIONS, canSection, filterDepts, type AdminAccess } from "@/lib/admin-access"
+import type { ScreenKind } from "@/lib/screen-devices"
+import ScreensAlert from "@/components/admin/screens-alert"
 
 type Dept = { id: string; name: string; code: string | null; color: string | null }
 
@@ -31,8 +33,14 @@ export async function Dashboard({ supabase, email, access = FULL_ACCESS, denied 
   const departments = filterDepts(access, (depts.data ?? []) as Dept[])
   const can = {
     calendar: canSection(access, "calendar"), menu: canSection(access, "menu"), physio: canSection(access, "physio"),
-    weekly: canSection(access, "weekly"), display: canSection(access, "display"),
+    weekly: canSection(access, "weekly"), display: canSection(access, "display"), orientation: canSection(access, "orientation"),
   }
+  // התראה על מסך שהפסיק לדווח — למי שאחראי על המסכים
+  const alertKinds: ScreenKind[] = [
+    ...(can.weekly || can.display ? ["department" as const] : []),
+    ...(can.orientation ? ["orientation" as const] : []),
+    ...(can.physio ? ["physio" as const] : []),
+  ]
   const statusCards = [can.calendar, can.menu, can.physio].filter(Boolean).length
   const rows = (acts.data ?? []) as (ActivityRow & { department_id: string; source?: string })[]
   const perDept = new Map<string, { total: number }>()
@@ -64,6 +72,11 @@ export async function Dashboard({ supabase, email, access = FULL_ACCESS, denied 
         <h1 className="text-3xl font-extrabold tracking-tight">{greeting(israelTimeHM())}{name ? `, ${name}` : ""}</h1>
         <p className="mt-1 text-[15px] text-[#3F2F2D]/65">{dateText}. כאן רואים מה מוצג עכשיו בכל מסך, ומשם נכנסים לעריכה.</p>
       </header>
+
+      {alertKinds.length > 0 && (
+        <ScreensAlert departments={departments.map(d => ({ id: d.id, name: d.name }))} kinds={alertKinds}
+          links={{ display: can.display, orientation: can.orientation }} />
+      )}
 
       {denied && (
         <p role="alert" className="mb-6 rounded-2xl bg-[#FDF0CC] px-5 py-3 text-[15px] font-medium">

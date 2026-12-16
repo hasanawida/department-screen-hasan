@@ -113,11 +113,73 @@ export function whenText(iso: string | null | undefined, now: number): string {
   return fmt({ day: "numeric", month: "numeric" }) + " " + time;
 }
 
-/** שם ברירת מחדל למכשיר: "Android TV · Fully Kiosk" */
+/** שם ברירת מחדל למכשיר: "Android TV · Fully Kiosk", או הדגם — כשזו טלוויזיה עם האפליקציה שלנו */
 export function deviceName(d: Pick<ScreenDevice, "label" | "info">): string {
   if (d.label?.trim()) return d.label.trim();
-  const i = d.info ?? {};
+  const i = (d.info ?? {}) as DeviceInfo & TvInfo;
+  if (i.app === "tv" && typeof i.model === "string" && i.model) return i.model + " · אשכולות TV";
   return [i.platform, i.browser].filter(Boolean).join(" · ") || "מסך";
+}
+
+/* ── טלוויזיה עם האפליקציה (אשכולות TV): הפרטים שהמכשיר עצמו מדווח ── */
+
+export type TvEvent = { t: number; type: string; detail?: string };
+export type TvInfo = {
+  app?: "tv";
+  appVersion?: string;
+  model?: string;
+  android?: string;
+  net?: string;
+  wifiRssi?: number;
+  attentiveTimeoutMs?: number | null;
+  canAutoStart?: boolean;
+  recent?: TvEvent[];
+};
+
+export const isTvRow = (d: Pick<ScreenDevice, "id">) => d.id.startsWith("tv-");
+/** המזהה בטבלת הטלוויזיות (tv_devices) */
+export const tvIdOfRow = (d: Pick<ScreenDevice, "id">) => d.id.slice(3);
+
+const EVENT_TEXT: Record<string, string> = {
+  screen_off: "המסך כבה",
+  screen_on: "המסך נדלק",
+  renderer_gone: "הדפדפן נפל והופעל מחדש",
+  renderer_hung: "הדף לא הגיב והופעל מחדש",
+  page_error: "תקלה בטעינה",
+  net_lost: "הרשת נותקה",
+  net_back: "הרשת חזרה",
+  app_start: "האפליקציה נפתחה",
+  boot: "המכשיר הופעל",
+  paired: "חובר",
+};
+const RELOAD_REASON: Record<string, string> = {
+  stale: "הדף נתקע", hung: "הדף לא הגיב", admin: "מהניהול", error: "אחרי תקלה", menu: "מהשלט", wake: "אחרי שהמסך נדלק",
+};
+
+/** "המסך כבה 23:48" */
+export function tvEventText(e: TvEvent): string {
+  const time = new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(e.t));
+  const what = e.type === "reload" ? "טעינה מחדש" + (e.detail && RELOAD_REASON[e.detail] ? " (" + RELOAD_REASON[e.detail] + ")" : "")
+    : EVENT_TEXT[e.type] ?? e.type;
+  return what + " " + time;
+}
+
+/** שורת הפרטים והאזהרות של טלוויזיה עם האפליקציה */
+export function tvDetails(info: DeviceInfo | null): { details: string; warnings: string[]; recent: string } {
+  const i = (info ?? {}) as DeviceInfo & TvInfo;
+  const wifi = typeof i.wifiRssi === "number" && i.net === "wifi"
+    ? "Wi‑Fi " + (i.wifiRssi >= -60 ? "חזק" : i.wifiRssi >= -70 ? "בינוני" : "חלש") + " (\u2066" + i.wifiRssi + " dBm\u2069)"
+    : i.net === "ethernet" ? "כבל רשת" : null;
+  const details = [i.android ? "אנדרואיד " + i.android : null, wifi, i.appVersion ? "גרסה " + i.appVersion : null].filter(Boolean).join(" · ");
+  const warnings: string[] = [];
+  if (typeof i.attentiveTimeoutMs === "number" && i.attentiveTimeoutMs > 0) {
+    warnings.push("המכשיר מוגדר להירדם אחרי " + durationText(i.attentiveTimeoutMs) + " בלי לחיצה בשלט. כדאי לכבות: הגדרות ← מערכת ← חשמל ואנרגיה.");
+  }
+  if (i.canAutoStart === false) {
+    warnings.push("האפליקציה לא תיפתח לבד אחרי שהמכשיר נדלק מחדש. מאשרים: הגדרות ← אפליקציות ← גישה מיוחדת ← הצגה מעל אפליקציות אחרות ← אשכולות TV.");
+  }
+  const recent = Array.isArray(i.recent) ? i.recent.slice(-4).reverse().map(tvEventText).join(" · ") : "";
+  return { details, warnings, recent };
 }
 
 /** מה המכשיר, לפי הדפדפן שלו (רק להצגה בניהול) */
@@ -136,7 +198,8 @@ export function readDeviceInfo(): DeviceInfo {
     : /Linux/i.test(ua) ? (/aarch64|armv7|armv8|arm64/i.test(ua) ? "Raspberry Pi / Linux" : "Linux")
     : "";
   const browser =
-    (window as unknown as { fully?: unknown }).fully || /Fully/i.test(ua) ? "Fully Kiosk"
+    /EshkolotTV/i.test(ua) ? "אשכולות TV"
+    : (window as unknown as { fully?: unknown }).fully || /Fully/i.test(ua) ? "Fully Kiosk"
     : /SamsungBrowser/i.test(ua) ? "Samsung Internet"
     : /Edg\//i.test(ua) ? "Edge"
     : /Silk/i.test(ua) ? "Silk"

@@ -16,7 +16,7 @@ export function departmentCodeProblem(code: string): string | null {
 
 /** הודעה בעברית לשגיאות הנפוצות של המסד בשמירה/מחיקה של מחלקה */
 export function departmentErrorText(error: { code?: string; message?: string }): string {
-  if (error.code === "23505") return "כבר יש מחלקה עם הקוד הזה. בוחרים קוד אחר.";
+  if (error.code === "23505") return "הקוד הזה כבר תפוס (הקוד הוא חלק מהכתובת של המסך, ולכן הוא יחיד בכל המערכת). בוחרים קוד אחר, למשל עם שם הבית בסוף.";
   if (error.code === "23503") return "אי אפשר למחוק מחלקה שיש בה דיירים. מעבירים קודם את הדיירים למחלקה אחרת (בעמוד הדיירים), ואז מוחקים.";
   return error.message || "שגיאה";
 }

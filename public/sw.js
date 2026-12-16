@@ -11,7 +11,7 @@ const WAITING_PAGE = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>אשכולות אורנים</title>
+<title>המסך יתעדכן בעוד רגע</title>
 <style>
   html, body { height: 100%; margin: 0; }
   body { background: #F6F2EE; color: #3F2F2D; font-family: system-ui, "Segoe UI", Arial, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; overflow: hidden; }

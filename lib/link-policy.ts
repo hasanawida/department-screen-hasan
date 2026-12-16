@@ -6,12 +6,14 @@
 //
 // הקובץ "טהור" (בלי גישה למסד ובלי Next) — כדי שאפשר יהיה לבדוק אותו לבד.
 
-export type LinkPrincipal =
+type LinkWho =
   | { kind: "dietitian" }
   | { kind: "physio" }
   | { kind: "instructor"; name: string }
   | { kind: "department"; departmentId: string; name: string };
-export type LinkKind = LinkPrincipal["kind"];
+/** homeId — בית האבות של הקישור: כל מה שהקישור קורא וכותב הוא של הבית הזה בלבד */
+export type LinkPrincipal = LinkWho & { homeId: string | null };
+export type LinkKind = LinkWho["kind"];
 
 type Method = "GET" | "POST" | "PATCH" | "DELETE";
 
@@ -58,7 +60,8 @@ export const LINK_POLICIES: Record<LinkKind, Readonly<Record<string, TablePolicy
 };
 
 export type CheckResult =
-  | { ok: true; params: URLSearchParams }
+  /** body — גוף הבקשה שיישלח (בכתיבה: עם הבית של הקישור). departments — מחלקות שעדכון מעביר אליהן שורות */
+  | { ok: true; params: URLSearchParams; body?: string; departments: string[] }
   | { ok: false; status: number; message: string };
 
 const IDENT = /^[a-z_][a-z0-9_]*$/;
@@ -172,7 +175,32 @@ export function checkLinkRequest(principal: LinkPrincipal, table: string, method
     }
     if (m !== "POST") params.append(scope, "eq." + principal.departmentId);
   }
-  return { ok: true, params };
+
+  // בית האבות של הקישור: קריאה, עדכון ומחיקה — רק השורות של הבית; שורה חדשה — נשמרת בבית
+  let out = body ?? undefined;
+  const departments: string[] = [];
+  if (principal.homeId) {
+    const home = principal.homeId;
+    if (m === "POST" || m === "PATCH") {
+      let rows: unknown;
+      try { rows = JSON.parse(body || "null"); } catch { return fail("בקשה לא תקינה", 400); }
+      const list = Array.isArray(rows) ? rows : [rows];
+      if (!list.length || list.some(r => !r || typeof r !== "object" || Array.isArray(r))) return fail("בקשה לא תקינה", 400);
+      for (const r of list as Record<string, unknown>[]) {
+        if (r.home_id !== undefined && r.home_id !== null && r.home_id !== home) return fail("אפשר לשמור רק בבית האבות של הקישור");
+        if (m === "POST") r.home_id = home;
+        if (m === "PATCH" && typeof r.department_id === "string") departments.push(r.department_id);
+      }
+      if (m === "POST") {
+        out = JSON.stringify(Array.isArray(rows) ? list : list[0]);
+        // בהוספה של כמה שורות הספרייה שולחת את רשימת העמודות — גם הבית צריך להיות בה
+        const cols = params.get("columns");
+        if (cols !== null && !cols.split(",").some(c => c.trim().replace(/^"|"$/g, "") === "home_id")) params.set("columns", cols + ',"home_id"');
+      }
+    }
+    if (m !== "POST") params.append("home_id", "eq." + home);
+  }
+  return { ok: true, params, body: out, departments };
 }
 
 /** העלאת תמונה מקישור אישי: רק הדיאטנית, רק לתיקיית התמונות של המנות, ורק קובץ תמונה */

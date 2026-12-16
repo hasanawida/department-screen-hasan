@@ -5,7 +5,7 @@ import {
   Sun, CloudSun, Sunset, MoonStar, HeartHandshake,
   Moon, CloudMoon, Cloud, CloudFog, CloudDrizzle, CloudRain, CloudSnow, CloudLightning,
 } from "lucide-react";
-import { EshkolotLogo } from "./eshkolot-logo";
+import { HomeLogo, useHomeBrand } from "@/components/brand/home-brand";
 import { orientationColor, orientationTint } from "@/lib/orientation-color";
 import styles from "./orientation-screen.module.css";
 
@@ -23,7 +23,7 @@ type OrientationSettings = {
   show_weather: boolean;
   show_anchors: boolean;
   display_orientation?: "landscape" | "portrait";
-  /** הלוגו של אשכולות למעלה (ברירת מחדל: מוצג) */
+  /** הלוגו של בית האבות למעלה (ברירת מחדל: מוצג) */
   show_logo?: boolean;
   /** שם המחלקה למעלה (ברירת מחדל: מוצג) */
   show_department?: boolean;
@@ -51,7 +51,7 @@ type WeatherKind = "clear" | "partly" | "cloudy" | "fog" | "drizzle" | "rain" | 
 
 /* ───────────── מיקום (מזג אוויר) ───────────── */
 
-// אשכולות אורנים, גדרה
+// ברירת המחדל (אשכולות אורנים, גדרה). בית אבות שהוגדרה לו עיר — המיקום שלו (ראו useWeather)
 const LOCATION = { lat: 31.8136, lon: 34.7792 };
 const WEATHER_REFRESH_MS = 20 * 60 * 1000;
 /** אחרי כמה זמן בלי עדכון מפסיקים להציג את מזג האוויר (עדיף בלי מאשר טמפרטורה של הבוקר בערב) */
@@ -233,6 +233,8 @@ function WeatherIcon({ kind, isDay, className }: { kind: WeatherKind; isDay: boo
 }
 
 function useWeather(enabled: boolean, override: WeatherNow | null | undefined) {
+  const home = useHomeBrand();
+  const place = home && typeof home.lat === "number" && typeof home.lon === "number" ? { lat: home.lat, lon: home.lon } : LOCATION;
   const [weather, setWeather] = useState<WeatherNow | null>(null);
   const [fetchedAt, setFetchedAt] = useState(0);
   const useOverride = override !== undefined;
@@ -243,8 +245,8 @@ function useWeather(enabled: boolean, override: WeatherNow | null | undefined) {
     async function load() {
       try {
         const url =
-          "https://api.open-meteo.com/v1/forecast?latitude=" + LOCATION.lat +
-          "&longitude=" + LOCATION.lon +
+          "https://api.open-meteo.com/v1/forecast?latitude=" + place.lat +
+          "&longitude=" + place.lon +
           "&current=temperature_2m,weather_code,is_day&timezone=Asia%2FJerusalem";
         const res = await fetch(url, { cache: "no-store" });
         if (!res.ok) return;
@@ -261,7 +263,7 @@ function useWeather(enabled: boolean, override: WeatherNow | null | undefined) {
     load();
     const id = setInterval(load, WEATHER_REFRESH_MS);
     return () => { cancelled = true; clearInterval(id); };
-  }, [enabled, useOverride]);
+  }, [enabled, useOverride, place.lat, place.lon]);
 
   if (useOverride) return override;
   // המסך מתרענן כל דקה עם השעון, כך שנתון שהתיישן יורד מהמסך לבד
@@ -386,7 +388,7 @@ export default function OrientationScreen({
   if (!now) {
     return (
       <div className={styles.stage} data-layout={layout} style={stageStyle} dir="rtl">
-        {showLogo && <EshkolotLogo className={styles.logo} />}
+        {showLogo && <HomeLogo className={styles.logo} />}
       </div>
     );
   }
@@ -418,7 +420,7 @@ export default function OrientationScreen({
 
         {/* בלי לוגו ובלי שם מחלקה — רק הנקודות של השפות (כשיש כמה) */}
         <header className={styles.header}>
-          {showLogo && <EshkolotLogo className={styles.logo} />}
+          {showLogo && <HomeLogo className={styles.logo} />}
           {showLogo && showDept && <span className={styles.headerRule} aria-hidden="true" />}
           {showDept && (
             <div className={styles.dept} dir={t.dir} lang={lang}>

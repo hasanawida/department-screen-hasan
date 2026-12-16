@@ -8,7 +8,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { FileSpreadsheet, Loader2, Printer } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { EshkolotLogo } from "@/components/orientation/eshkolot-logo";
+import { HomeLogo, useHomeName } from "@/components/brand/home-brand";
 import { btnGhost, btnPrimary, inputCls } from "@/components/admin/brand-ui";
 import { DAY_NAMES, addDaysISO, dayIndexOf, israelDateISO, israelTimeHM, weekStartISO } from "@/lib/week";
 import { cleanName, nameKey } from "@/lib/participants";
@@ -56,6 +56,7 @@ const th = "border-b border-[#3F2F2D]/15 px-2 py-2 text-right text-[13px] font-b
 const td = "border-b border-[#3F2F2D]/10 px-2 py-2 align-top text-[14px] print:px-1 print:py-1 print:text-[10.5px]";
 
 export default function Reports({ kind = "occupation" }: { kind?: ReportKind }) {
+  const homeName = useHomeName();
   const supabase = useMemo(() => createClient(), []);
   const today = israelDateISO();
   const tab: Tab = kind === "physio" ? "physio" : "activities";
@@ -250,7 +251,7 @@ export default function Reports({ kind = "occupation" }: { kind?: ReportKind }) 
             <div className="text-[18px] font-extrabold">{title}</div>
             <div className="text-[12px]">{rangeText}. {filtersText}.</div>
           </div>
-          <EshkolotLogo className="h-9 w-auto" />
+          <HomeLogo className="h-9 w-auto max-w-[200px]" />
         </div>
 
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4 print:hidden">
@@ -463,7 +464,7 @@ export default function Reports({ kind = "occupation" }: { kind?: ReportKind }) 
           </>
         )}
 
-        <p className="mt-4 hidden text-[10px] text-black/60 print:block">הודפס ב-{fullDate(today)}, אשכולות אורנים.</p>
+        <p className="mt-4 hidden text-[10px] text-black/60 print:block">הודפס ב-{fullDate(today)}{homeName ? ", " + homeName : ""}.</p>
       </div>
     </div>
   );

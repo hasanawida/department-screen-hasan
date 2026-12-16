@@ -59,7 +59,7 @@ export function jpegToPdf(jpeg: Uint8Array, imgWidth: number, imgHeight: number,
   push("\nendstream\nendobj\n");
   const draw = `q ${num(w)} 0 0 ${num(h)} ${num(x)} ${num(y)} cm /Im0 Do Q`;
   obj(5, `<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`);
-  obj(6, `<< ${opts.title ? `/Title ${pdfText(opts.title)} ` : ""}/Creator ${pdfText("אשכולות")} /CreationDate (${pdfDate(new Date())}) >>`);
+  obj(6, `<< ${opts.title ? `/Title ${pdfText(opts.title)} ` : ""}/Creator ${pdfText("אוטריקס")} /CreationDate (${pdfDate(new Date())}) >>`);
 
   const xref = pos;
   let table = "xref\n0 7\n0000000000 65535 f \n";

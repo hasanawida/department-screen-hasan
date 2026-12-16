@@ -1,6 +1,7 @@
 // אפליקציית הטלוויזיה (אוטריקס TV) — עזרים לצד השרת: מפתחות, הכתובת של המסך, וניקוי הדיווח מהמכשיר.
 // האפליקציה מדברת רק עם ‎/api/tv‎. המפתחות שלה נשמרים במסד רק כטביעה (sha256).
 
+import { physioPath } from "./homes";
 import { createHash, randomBytes, randomInt } from "crypto";
 import { NextResponse } from "next/server";
 
@@ -19,8 +20,9 @@ export const isSecret = (s: unknown): s is string => typeof s === "string" && /^
 export const isToken = (s: unknown): s is string => typeof s === "string" && /^[A-Za-z0-9_-]{20,100}$/.test(s);
 
 /** מה הטלוויזיה מציגה: מסך מחלקה, מסך התמצאות, או פיזיותרפיה (של מחלקה אחת או של כולן) */
-export function tvScreenPath(kind: TvKind, code: string | null | undefined): string | null {
-  if (kind === "physio") return code ? "/physio?dept=" + encodeURIComponent(code) : "/physio";
+export function tvScreenPath(kind: TvKind, code: string | null | undefined, homeCode?: string | null): string | null {
+  // לוח הפיזיותרפיה של בית האבות של הטלוויזיה (ושל מחלקה אחת, אם נבחרה)
+  if (kind === "physio") return physioPath(homeCode, code);
   if (!code) return null;
   return (kind === "orientation" ? "/o/" : "/display/") + encodeURIComponent(code);
 }

@@ -11,6 +11,7 @@ import { addDaysISO, shortDate } from "@/lib/week";
 import { canvasBlob, shrinkCanvas, snapshotCanvas } from "@/lib/snapshot";
 import { A3_LANDSCAPE, A4_LANDSCAPE, jpegToPdf } from "@/lib/pdf-from-jpeg";
 import { canShareFiles, copyImage, fileShareData, isPhone, mailLinks, pasteKeys, safeFileName, saveBlob, whatsappLinks } from "@/lib/share-file";
+import { withParam } from "@/lib/homes";
 
 // A4 לרוחב עם שוליים של 6 מ"מ (רוב המדפסות לא מדפיסות עד הקצה): נשארים 285×198 מ"מ.
 // הדף קצת קטן מזה (284×196), כדי שעיגול של פיקסל לא ידחוף אותו לדף שני
@@ -372,8 +373,8 @@ export default function PrintSheet({ data, view, title, heading, shareWhat, hide
 
       <div className="print-toolbar">
         <h1>{heading} · <bdi dir="ltr">{range}</bdi></h1>
-        <a className="print-btn" href={`${basePath}?week=${addDaysISO(first, -7)}`}>→ השבוע הקודם</a>
-        <a className="print-btn" href={`${basePath}?week=${addDaysISO(first, 7)}`}>השבוע הבא ←</a>
+        <a className="print-btn" href={withParam(basePath, "week", addDaysISO(first, -7))}>→ השבוע הקודם</a>
+        <a className="print-btn" href={withParam(basePath, "week", addDaysISO(first, 7))}>השבוע הבא ←</a>
         {!emptyText && (
           <div className="print-actions">
             <button type="button" className="print-btn print-btn-main" onClick={() => window.print()}>

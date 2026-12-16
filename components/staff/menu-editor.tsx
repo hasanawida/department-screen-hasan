@@ -23,6 +23,8 @@ import {
   TEMPLATE_NAME_DAY, TEMPLATE_SLOTS, TEMPLATE_WEEKS, defaultTemplateName, freeTemplateSlot, isTemplateWeek, loadMenuTemplates, type MenuTemplate,
 } from "@/lib/menu-templates";
 import { ModeSwitch, TemplateHeader, TemplateTabs, WeekTemplatePanel, type EditorMode } from "@/components/staff/menu-templates";
+import { useHomeBrand } from "@/components/brand/home-brand";
+import { printMenuPath, withParam } from "@/lib/homes";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 type Slot = Meal | typeof MENU_NOTES;
@@ -57,6 +59,8 @@ type ForwardWeek = { week: string; has: boolean };
 
 /** linkToken — כשהעמוד נפתח בקישור האישי של הדיאטנית: הנתונים עוברים דרך השרת (lib/supabase/link-client) */
 export default function MenuEditor({ linkToken }: { linkToken?: string } = {}) {
+  // בית האבות (לקישור להדפסת התפריט שלו)
+  const home = useHomeBrand();
   const supabase = useMemo<SupabaseClient>(() => (linkToken ? createLinkClient(linkToken) : createClient()), [linkToken]);
   const today = israelDateISO();
   const [weekOffset, setWeekOffset] = useState(0);
@@ -162,7 +166,7 @@ export default function MenuEditor({ linkToken }: { linkToken?: string } = {}) {
   const failed = useRef(new Map<string, { week: string; d: number; meal: Slot }>());
   const latest = useRef(new Map<string, string>());
   const upsertCell = (week: string, d: number, meal: Slot, items: string) =>
-    supabase.from("weekly_menus").upsert({ week_start: week, day_index: d, meal, items, updated_at: new Date().toISOString() }, { onConflict: "week_start,day_index,meal" });
+    supabase.from("weekly_menus").upsert({ week_start: week, day_index: d, meal, items, updated_at: new Date().toISOString() }, { onConflict: "home_id,week_start,day_index,meal" });
 
   /** לפני שמחליפים או מוחקים את כל התפריט של שבוע: שמירות שמחכות לתאים שלו כבר לא רלוונטיות */
   function dropPending(week: string) {
@@ -226,7 +230,7 @@ export default function MenuEditor({ linkToken }: { linkToken?: string } = {}) {
     setSave("saving");
     for (let i = 0; i < 7; i++) latest.current.set(weekStart + "|" + key(i, meal), value);
     const rows = [0, 1, 2, 3, 4, 5, 6].map(i => ({ week_start: weekStart, day_index: i, meal, items: value, updated_at: new Date().toISOString() }));
-    const { error } = await supabase.from("weekly_menus").upsert(rows, { onConflict: "week_start,day_index,meal" });
+    const { error } = await supabase.from("weekly_menus").upsert(rows, { onConflict: "home_id,week_start,day_index,meal" });
     if (error) {
       for (let i = 0; i < 7; i++) failed.current.set(weekStart + "|" + key(i, meal), { week: weekStart, d: i, meal });
       setSave("error");
@@ -256,7 +260,7 @@ export default function MenuEditor({ linkToken }: { linkToken?: string } = {}) {
       const [d, meal] = k.split("|");
       rows.push({ week_start: weekStart, day_index: Number(d), meal, items: "", updated_at: now });
     }
-    const res = await supabase.from("weekly_menus").upsert(rows, { onConflict: "week_start,day_index,meal" });
+    const res = await supabase.from("weekly_menus").upsert(rows, { onConflict: "home_id,week_start,day_index,meal" });
     if (res.error) { setSave("error"); setCopyMsg("ההעתקה לא הצליחה. בדקו את החיבור ונסו שוב."); return; }
     signalWeeks([weekStart]);
     setSave(failed.current.size ? "error" : "saved");
@@ -276,7 +280,7 @@ export default function MenuEditor({ linkToken }: { linkToken?: string } = {}) {
     const rows = targets.flatMap(week_start => grid.map(r => ({ ...r, week_start, updated_at: now })));
     setFwdBusy(true);
     setFwdMsg("");
-    const { error } = await supabase.from("weekly_menus").upsert(rows, { onConflict: "week_start,day_index,meal" });
+    const { error } = await supabase.from("weekly_menus").upsert(rows, { onConflict: "home_id,week_start,day_index,meal" });
     setFwdBusy(false);
     if (error) { setFwdMsg("השכפול לא הצליח. בדקו את החיבור ונסו שוב."); return; }
     signalWeeks(targets);
@@ -360,7 +364,7 @@ export default function MenuEditor({ linkToken }: { linkToken?: string } = {}) {
     dropPending(week);
     setSave("saving");
     const now = new Date().toISOString();
-    const res = await supabase.from("weekly_menus").upsert(grid.map(r => ({ ...r, week_start: week, updated_at: now })), { onConflict: "week_start,day_index,meal" });
+    const res = await supabase.from("weekly_menus").upsert(grid.map(r => ({ ...r, week_start: week, updated_at: now })), { onConflict: "home_id,week_start,day_index,meal" });
     setTplBusy(false);
     if (res.error) { setSave("error"); setTplMsg("המילוי לא הצליח. בדקו את החיבור ונסו שוב."); return; }
     signalWeeks([week]);
@@ -384,7 +388,7 @@ export default function MenuEditor({ linkToken }: { linkToken?: string } = {}) {
     const now = new Date().toISOString();
     const rows = fullGrid(k => texts[k] ?? "").map(r => ({ ...r, week_start: week, updated_at: now }));
     rows.push({ day_index: TEMPLATE_NAME_DAY, meal: MENU_NOTES, items: name, week_start: week, updated_at: now });
-    const { error } = await supabase.from("weekly_menus").upsert(rows, { onConflict: "week_start,day_index,meal" });
+    const { error } = await supabase.from("weekly_menus").upsert(rows, { onConflict: "home_id,week_start,day_index,meal" });
     if (error) { setTplBusy(false); setTplMsg("השמירה לא הצליחה. בדקו את החיבור ונסו שוב."); return; }
     await refreshTemplates();
     setTplBusy(false);
@@ -463,7 +467,7 @@ export default function MenuEditor({ linkToken }: { linkToken?: string } = {}) {
               <span className={btnGhost + " cursor-not-allowed opacity-50"} aria-disabled="true"
                 title={save === "saving" ? "רגע — שומר את מה שנכתב" : "אין עדיין תפריט לשבוע הזה"}>הדפסה ושליחה</span>
             ) : (
-              <a className={btnGhost} href={`/print/menu?week=${weekStart}`} target="_blank" rel="noopener">הדפסה ושליחה</a>
+              <a className={btnGhost} href={withParam(printMenuPath(home?.code), "week", weekStart)} target="_blank" rel="noopener">הדפסה ושליחה</a>
             )}
             <button type="button" className={btnGhost} disabled={loading || loadFailed} aria-expanded={tplPanel}
               onClick={() => { setTplMsg(""); setFwdOpen(false); if (!tplPanel) refreshTemplates(); setTplPanel(o => !o); }}>

@@ -34,7 +34,8 @@ export async function POST(req: Request) {
     const info = cleanInfo(body?.info);
     for (let i = 0; i < 6; i++) {
       const code = newPairCode();
-      const ins = await db.from("tv_devices").insert({ pair_code: code, pair_secret_hash: hash, info }).select("id").single();
+      // עוד בלי בית: הטלוויזיה מצטרפת לבית של המנהל שמקליד את הקוד (claim_tv)
+      const ins = await db.from("tv_devices").insert({ pair_code: code, pair_secret_hash: hash, info, home_id: null }).select("id").single();
       if (!ins.error) return json({ code });
       if (!/duplicate|unique/i.test(ins.error.message)) return json({ error: "db" }, 503);
     }

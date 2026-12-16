@@ -269,7 +269,7 @@ export default function DataImport() {
         const save = annual.filter(a => a.action !== "skip")
           .map(a => ({ week_start: a.week, title: a.title, description: a.description, image_url: a.image, updated_at: now }));
         for (let i = 0; i < save.length; i += 100) {
-          const { error: e } = await supabase.from("annual_topics").upsert(save.slice(i, i + 100), { onConflict: "week_start" });
+          const { error: e } = await supabase.from("annual_topics").upsert(save.slice(i, i + 100), { onConflict: "home_id,week_start" });
           if (e) throw new Error("תוכנית הנושאים לא נשמרה: " + e.message);
         }
         const ins = annual.filter(a => a.action === "insert").length, upd = annual.filter(a => a.action === "update").length;
@@ -313,7 +313,7 @@ export default function DataImport() {
           }
           upserts.push({ week_start: week, day_index: 0, meal: MENU_NOTES, items: (file.menu.notes ?? []).join("\n"), updated_at: now });
         }
-        const { error: e } = await supabase.from("weekly_menus").upsert(upserts, { onConflict: "week_start,day_index,meal" });
+        const { error: e } = await supabase.from("weekly_menus").upsert(upserts, { onConflict: "home_id,week_start,day_index,meal" });
         if (e) throw new Error("התפריט לא נשמר: " + e.message);
         signalScreens(supabase, [week]);
         say(menu.mode === "template" && menu.best

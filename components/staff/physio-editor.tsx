@@ -11,6 +11,8 @@ import { signalTable } from "@/lib/screen-signals";
 import PhysioBoard, { type PhysioAppt } from "@/components/display/physio-board";
 import { Card, Field, ScreenFrame, btnGhost, btnPrimary, inputCls, textareaCls, usePreviewCu } from "@/components/admin/brand-ui";
 import { DAY_NAMES, addDaysISO, dayIndexOf, israelDateISO, shortDate, toMinutes } from "@/lib/week";
+import { useHomeBrand } from "@/components/brand/home-brand";
+import { withParam } from "@/lib/homes";
 
 type Dept = { id: string; name: string; code: string | null; color?: string | null };
 /** "" — כל המחלקות; NO_DEPT — בלי מחלקה; אחרת — מזהה מחלקה */
@@ -96,6 +98,9 @@ const NOT_LOADED = "הרשימה של היום לא נטענה. בדקו את ה
 
 /** linkToken — כשהעמוד נפתח בקישור האישי של הפיזיותרפיה: הנתונים עוברים דרך השרת (lib/supabase/link-client) */
 export default function PhysioEditor({ screenUrl, linkToken }: { screenUrl?: string; linkToken?: string }) {
+  // הלוח של בית האבות הזה (‎/physio?home=…‎)
+  const home = useHomeBrand();
+  const screenBase = screenUrl ? withParam(screenUrl, "home", home?.code) : null;
   const supabase = useMemo<SupabaseClient>(() => (linkToken ? createLinkClient(linkToken) : createClient()), [linkToken]);
   const today = israelDateISO();
   const [date, setDate] = useState(today);
@@ -319,7 +324,7 @@ export default function PhysioEditor({ screenUrl, linkToken }: { screenUrl?: str
     const i = appts.findIndex(a => a.id === form.id);
     if (i >= 0) appts[i] = { id: form.id, time: form.start || appts[i].time, end: form.end || null, name: form.name || appts[i].name, department: deptName(form.department_id), departmentColor: deptColor(form.department_id), note: form.note || null };
   }
-  const screenHref = screenUrl ? screenUrl + (chosen?.code ? "?dept=" + encodeURIComponent(chosen.code) : "") : null;
+  const screenHref = screenBase ? withParam(screenBase, "dept", chosen?.code) : null;
 
   function copyLink(path: string) {
     navigator.clipboard.writeText(window.location.origin + path);
@@ -513,13 +518,13 @@ export default function PhysioEditor({ screenUrl, linkToken }: { screenUrl?: str
         </ScreenFrame>
       </div>}
 
-      {screenUrl && (
+      {screenBase && (
         <Card title="מסכים וקישורים">
           <p className="mb-3 text-[15px] text-[#3F2F2D]/70">
             במסך של כל מחלקה מופיע בסבב מי מהמחלקה מוזמן היום, ומתי. אפשר לשלוח לרכז/ת המחלקה גם קישור למסך של המחלקה בלבד.
           </p>
           <ul className="divide-y divide-[#3F2F2D]/10">
-            {[{ key: "all", name: "חדר הפיזיותרפיה (כל המחלקות)", path: screenUrl }, ...depts.filter(d => d.code).map(d => ({ key: d.id, name: "רכז/ת " + d.name, path: screenUrl + "?dept=" + encodeURIComponent(d.code!) }))].map(l => (
+            {[{ key: "all", name: "חדר הפיזיותרפיה (כל המחלקות)", path: screenBase }, ...depts.filter(d => d.code).map(d => ({ key: d.id, name: "רכז/ת " + d.name, path: withParam(screenBase, "dept", d.code) }))].map(l => (
               <li key={l.key} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                 <span className="font-semibold">{l.name}</span>
                 <span className="flex items-center gap-1.5">

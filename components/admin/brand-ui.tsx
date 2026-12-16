@@ -1,9 +1,9 @@
 "use client";
 
-// רכיבים קטנים לממשק הניהול — בזהות אשכולות
+// רכיבים קטנים לממשק הניהול (הצבעים של הממשק; הלוגו — של בית האבות)
 
 import React, { useEffect, useState } from "react";
-import { EshkolotLogo } from "@/components/orientation/eshkolot-logo";
+import { HomeLogo } from "@/components/brand/home-brand";
 
 export const inputCls =
   "h-10 w-full rounded-xl border border-[#3F2F2D]/15 bg-white px-3 text-[15px] text-[#3F2F2D] outline-none placeholder:text-[#3F2F2D]/40 focus:border-[#5A826F] focus:ring-2 focus:ring-[#5A826F]/25";
@@ -124,7 +124,7 @@ export function StaffShell({ title, subtitle, children }: { title: string; subti
             <h1 className="text-2xl font-extrabold tracking-tight">{title}</h1>
             {subtitle && <p className="text-sm text-[#3F2F2D]/65">{subtitle}</p>}
           </div>
-          <EshkolotLogo className="h-10 w-auto shrink-0" />
+          <HomeLogo className="h-10 w-auto max-w-[200px] shrink-0" />
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-5 py-6">{children}</main>

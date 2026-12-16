@@ -10,12 +10,13 @@ import { resolveTopic } from "./topics";
 import type { DepartmentDisplayProps } from "@/components/display/department-display";
 import { latestIconConfig } from "./icon-config";
 import { createServiceClient } from "./supabase/service";
+import { HOME_COLUMNS, asHome } from "./homes";
 
 /** אפשרויות: שבוע אחר (להדפסה), ובלי מה שלא מודפס (חדשות, תמונות, פיזיותרפיה) */
 export type LoadOptions = { weekStart?: string; forPrint?: boolean };
 
 export async function loadDepartmentDisplay(supabase: SupabaseClient, code: string, opts: LoadOptions = {}): Promise<DepartmentDisplayProps | null> {
-  const dep = await supabase.from("departments").select("id, name, code, color").eq("code", code).maybeSingle();
+  const dep = await supabase.from("departments").select("id, name, code, color, home_id").eq("code", code).maybeSingle();
   // תקלה בקריאה היא לא "אין מחלקה כזו". זורקים — והמסך מציג דף המתנה ומנסה שוב לבד.
   // (פעם זה החזיר null, המסך עבר לדף 404 ונשאר תקוע שם גם אחרי שהתקלה עברה.)
   if (dep.error) throw new Error("departments: " + dep.error.message);
@@ -27,25 +28,29 @@ export async function loadDepartmentDisplay(supabase: SupabaseClient, code: stri
   const weekDates = weekDatesISO(weekStart);
   const print = !!opts.forPrint;
 
-  const [acts, ss, media, topic, menuRows, physio, allSettings] = await Promise.all([
+  // מה שמשותף לכל המחלקות (תפריט, תוכנית הנושאים, האייקונים) — של בית האבות של המחלקה בלבד
+  const homeId = String(department.home_id);
+  const [acts, ss, media, topic, menuRows, physio, allSettings, homeRow] = await Promise.all([
     // הקבועות (בלי תאריך) ושל השבוע הזה בלבד — בלי כל הפעילויות החד-פעמיות מהעבר, שרק מצטברות עם הזמן
     supabase.from("activities").select("*").eq("department_id", department.id).eq("is_active", true)
       .or(`activity_date.is.null,and(activity_date.gte.${weekStart},activity_date.lte.${weekDates[6]})`),
     supabase.from("screen_settings").select("display_settings, media_url, media_type").eq("department_id", department.id).maybeSingle(),
     print ? Promise.resolve({ data: [] as any[], error: null }) :
     supabase.from("department_media").select("media_url, media_type").eq("department_id", department.id).eq("is_active", true).order("display_order", { ascending: true }).limit(10),
-    resolveTopic(supabase, department.id, weekStart),
-    supabase.from("weekly_menus").select("week_start, day_index, meal, items").eq("week_start", weekStart),
+    resolveTopic(supabase, department.id, weekStart, homeId),
+    supabase.from("weekly_menus").select("week_start, day_index, meal, items").eq("home_id", homeId).eq("week_start", weekStart),
     // מי מהמחלקה מוזמן היום לפיזיותרפיה
     print ? Promise.resolve({ data: [] as any[], error: null }) :
     // (טבלת הפיזיותרפיה סגורה למי שלא מחובר — יש בה מידע אישי. המסך מקבל מהשרת רק את מה שמוצג היום)
     createServiceClient().from("physio_appointments")
       .select("*").eq("appt_date", today).eq("department_id", department.id).order("start_time"),
-    // הגדרות האייקונים משותפות לכל המחלקות — לוקחים את העדכנית ביותר
-    supabase.from("screen_settings").select("display_settings"),
+    // הגדרות האייקונים משותפות לכל המחלקות של הבית — לוקחים את העדכנית ביותר
+    supabase.from("screen_settings").select("display_settings").eq("home_id", homeId),
+    // השם והלוגו של בית האבות
+    supabase.from("homes").select(HOME_COLUMNS).eq("id", homeId).maybeSingle(),
   ]);
   // אותו דבר כאן: עדיף דף המתנה לחצי דקה מאשר לוח ריק ("אין פעילויות היום") שנראה אמיתי
-  const failed = acts.error ?? ss.error ?? media.error ?? menuRows.error ?? physio.error ?? allSettings.error;
+  const failed = acts.error ?? ss.error ?? media.error ?? menuRows.error ?? physio.error ?? allSettings.error ?? homeRow.error;
   if (failed) throw new Error("display data: " + failed.message);
 
   const settings = displaySettings(ss.data?.display_settings);
@@ -77,15 +82,16 @@ export async function loadDepartmentDisplay(supabase: SupabaseClient, code: stri
       attended: r.attended ?? null,
     })),
     iconConfig: latestIconConfig(allSettings.data as { display_settings?: unknown }[] | null),
+    home: asHome(homeRow.data),
   };
 }
 
-/** התפריט של שבוע (משותף לכל המחלקות), להדפסה */
-export async function loadWeekMenu(supabase: SupabaseClient, week?: string) {
+/** התפריט של שבוע (משותף לכל המחלקות של בית האבות), להדפסה */
+export async function loadWeekMenu(supabase: SupabaseClient, homeId: string, week?: string) {
   const weekStart = weekStartISO(week && /^\d{4}-\d{2}-\d{2}$/.test(week) ? week : israelDateISO());
   const [menuRows, allSettings] = await Promise.all([
-    supabase.from("weekly_menus").select("week_start, day_index, meal, items").eq("week_start", weekStart),
-    supabase.from("screen_settings").select("display_settings"),
+    supabase.from("weekly_menus").select("week_start, day_index, meal, items").eq("home_id", homeId).eq("week_start", weekStart),
+    supabase.from("screen_settings").select("display_settings").eq("home_id", homeId),
   ]);
   const failed = menuRows.error ?? allSettings.error;
   if (failed) throw new Error("menu data: " + failed.message);

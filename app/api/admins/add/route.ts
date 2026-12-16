@@ -32,6 +32,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "אי אפשר להגביל את ההרשאות של עצמך" }, { status: 400 });
   }
 
+  // מנהל של בית אבות אחר לא עובר לבית הזה (כל מנהל שייך לבית אחד)
+  if (me.homeId) {
+    const { data: other, error: otherError } = await admin.from("admins").select("home_id").eq("email", email).maybeSingle();
+    if (otherError) return NextResponse.json({ error: otherError.message }, { status: 500 });
+    if (other && other.home_id !== me.homeId) {
+      return NextResponse.json({ error: "המייל הזה כבר מנהל בבית אבות אחר. כל מנהל שייך לבית אחד." }, { status: 409 });
+    }
+  }
+
   // צור משתמש ב-auth (או הפוך קיים למאושר)
   const created = await admin.auth.admin.createUser({
     email,
@@ -58,7 +67,7 @@ export async function POST(req: NextRequest) {
   // הוסף לטבלת admins
   const { error: insertErr } = await admin
     .from("admins")
-    .upsert({ email, created_by: me.user.email ?? null }, { onConflict: "email" });
+    .upsert({ email, created_by: me.user.email ?? null, ...(me.homeId ? { home_id: me.homeId } : {}) }, { onConflict: "email" });
 
   if (insertErr) {
     return NextResponse.json({ error: insertErr.message }, { status: 500 });

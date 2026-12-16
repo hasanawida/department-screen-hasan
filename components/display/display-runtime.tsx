@@ -24,8 +24,10 @@ const supabase = createClient(
  * כל רענון נעשה רק אחרי בדיקה שהשרת זמין. כשאין רשת — הלוח הקיים נשאר על המסך,
  * והרענון מנסה שוב כל דקה עד שהוא מצליח.
  */
-export default function DisplayRuntime({ departmentId, refreshMinutes = 5, watchTable, watchMenu = false }: {
+export default function DisplayRuntime({ departmentId, homeId = null, refreshMinutes = 5, watchTable, watchMenu = false }: {
   departmentId?: string;
+  /** בית האבות של המסך — שינויים בבתים אחרים לא מרעננים אותו */
+  homeId?: string | null;
   refreshMinutes?: number;
   watchTable?: string;
   /** מסך שמציג את התפריט: מתעדכן תוך שניות כשהתפריט של השבוע משתנה */
@@ -96,7 +98,11 @@ export default function DisplayRuntime({ departmentId, refreshMinutes = 5, watch
         supabase
           .channel("display-menu-" + (departmentId ?? "screen"))
           .on("postgres_changes" as any, { event: "*", schema: "public", table: "weekly_menus" },
-            (payload: any) => { if (shownWeek(payload.new?.week_start ?? payload.old?.week_start)) refreshSoon(); })
+            (payload: any) => {
+              const home = payload.new?.home_id ?? payload.old?.home_id;
+              if (homeId && home && home !== homeId) return; // התפריט של בית אחר
+              if (shownWeek(payload.new?.week_start ?? payload.old?.week_start)) refreshSoon();
+            })
           .subscribe(),
       );
     }
@@ -107,7 +113,7 @@ export default function DisplayRuntime({ departmentId, refreshMinutes = 5, watch
         supabase
           .channel(SCREENS_CHANNEL)
           .on("broadcast" as any, { event: SCREENS_REFRESH }, (msg: any) => {
-            if (signalConcerns(msg?.payload as ScreensRefreshPayload | undefined, { menu: !!watchMenu, watchTable, departmentId, shownWeek })) refreshSoon();
+            if (signalConcerns(msg?.payload as ScreensRefreshPayload | undefined, { menu: !!watchMenu, watchTable, departmentId, homeId, shownWeek })) refreshSoon();
           })
           .subscribe(),
       );
@@ -132,7 +138,7 @@ export default function DisplayRuntime({ departmentId, refreshMinutes = 5, watch
       document.body.style.background = "";
       channels.forEach(c => supabase.removeChannel(c));
     };
-  }, [router, departmentId, refreshMinutes, watchTable, watchMenu]);
+  }, [router, departmentId, homeId, refreshMinutes, watchTable, watchMenu]);
 
   return null;
 }

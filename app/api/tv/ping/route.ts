@@ -25,7 +25,7 @@ export async function POST(req: Request) {
   try {
     const db = createServiceClient();
     const { data: tv, error } = await db.from("tv_devices")
-      .select("id, department_id, kind, label, events, command").eq("token_hash", sha256(token)).maybeSingle();
+      .select("id, home_id, department_id, kind, label, events, command").eq("token_hash", sha256(token)).maybeSingle();
     if (error) return json({ error: missingTable(error.message) ? "setup" : "db" }, 503);
     // הטלוויזיה הוסרה בניהול — חוזרת למסך החיבור
     if (!tv) return json({ status: "unpaired" }, 401);
@@ -34,7 +34,11 @@ export async function POST(req: Request) {
     const dept = tv.department_id
       ? (await db.from("departments").select("code, name").eq("id", tv.department_id).maybeSingle()).data
       : null;
-    const path = tvScreenPath(kind, dept?.code);
+    // לוח הפיזיותרפיה צריך לדעת של איזה בית אבות
+    const home = kind === "physio" && tv.home_id
+      ? (await db.from("homes").select("code").eq("id", tv.home_id).maybeSingle()).data
+      : null;
+    const path = tvScreenPath(kind, dept?.code, home?.code);
 
     const allEvents = [...(Array.isArray(tv.events) ? (tv.events as TvEvent[]) : []), ...events].slice(-KEEP_EVENTS);
     const upd = await db.from("tv_devices").update({ info, events: allEvents, last_seen: new Date().toISOString() }).eq("id", tv.id);

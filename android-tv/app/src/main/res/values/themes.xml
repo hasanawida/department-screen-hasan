@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="paper">#F6F2EE</color>
-    <color name="night">#1B404E</color>
+    <color name="night">#0C3E4F</color>
 
     <style name="Theme.OttrixTV" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar.Fullscreen">
         <item name="android:windowBackground">@color/night</item>

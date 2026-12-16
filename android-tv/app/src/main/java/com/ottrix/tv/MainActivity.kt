@@ -72,7 +72,7 @@ class MainActivity : Activity() {
         /** הרקע של הלוח (מאחורי הדף, בזמן שהוא נטען) */
         private val PAPER = Color.parseColor("#F6F2EE")
         /** המסכים של האפליקציה עצמה (חיבור, הודעות, פרטי המכשיר) — בצבעים של הלוגו */
-        private val NIGHT = Color.parseColor("#1B404E")
+        private val NIGHT = Color.parseColor("#0C3E4F")
         private val WHITE = Color.parseColor("#F2F5F6")
         private val TEAL = Color.parseColor("#41B4A8")
         private val SOFT = Color.parseColor("#D3E0E4")

@@ -63,6 +63,14 @@ class MainActivity : Activity() {
         const val EXTRA_FROM_CRASH = "from_crash"
         /** לבדיקה אוטומטית: קריסה מכוונת (רק בטלוויזיה שלא חוברה) — לוודא שהאפליקציה עולה מחדש לבד */
         const val EXTRA_SELFTEST_CRASH = "selftest_crash"
+        /** חזרה ללוח אחרי שיצאו מהאפליקציה (ראו Comeback) */
+        const val EXTRA_COMEBACK = "comeback"
+        /** יצאו מהאפליקציה ("בית" בשלט, אפליקציה אחרת) — חוזרים ללוח אחרי דקה */
+        private const val RETURN_MS = 60_000L
+        /** יציאה מכוונת מהתפריט — חוזרים אחרי חצי שעה */
+        private const val EXIT_PAUSE_MS = 30 * 60_000L
+        /** פתיחת הגדרות המכשיר מהתפריט — חמש דקות לסדר */
+        private const val SETTINGS_PAUSE_MS = 5 * 60_000L
         /** לבדיקה אוטומטית (אמולטור): להציג כתובת מסוימת בלי חיבור */
         const val EXTRA_TEST_PATH = "test_path"
         private const val TAG = "OttrixTV"
@@ -134,6 +142,7 @@ class MainActivity : Activity() {
         testPath = intent?.getStringExtra(EXTRA_TEST_PATH)?.takeIf { validPath(it) }
         start()
         selfTestCrash(intent)
+        onComeback(intent)
         main.postDelayed(heartbeat, PING_MS)
         main.postDelayed(watchdog, WATCH_MS)
     }
@@ -146,6 +155,27 @@ class MainActivity : Activity() {
             showScreen(it)
         }
         selfTestCrash(intent)
+        onComeback(intent)
+    }
+
+    private fun onComeback(i: Intent?) {
+        if (i?.getBooleanExtra(EXTRA_COMEBACK, false) == true) {
+            store.returnPausedUntil = 0
+            event("returned")
+            ping()
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Comeback.cancel(this)
+    }
+
+    /** יצאו מהאפליקציה (או שהמסך כבה) — מתזמנים חזרה ללוח */
+    override fun onStop() {
+        super.onStop()
+        val now = System.currentTimeMillis()
+        Comeback.schedule(this, maxOf(RETURN_MS, store.returnPausedUntil - now))
     }
 
     private fun selfTestCrash(i: Intent?) {
@@ -675,12 +705,19 @@ class MainActivity : Activity() {
         add("פרטי המכשיר") { showDeviceInfo(30_000) }
         if (!Device.canAutoStart(this)) add("אישור פתיחה אוטומטית") { openOverlaySettings() }
         if (store.token != null) add("ניתוק מהמחלקה") { confirmUnpair() }
-        add("יציאה מהאפליקציה") { finish() }
+        add("יציאה (הלוח יחזור לבד אחרי חצי שעה)") { exitForAWhile() }
         AlertDialog.Builder(this)
             .setTitle("אוטריקס TV")
             .setItems(labels.toTypedArray()) { _, which -> actions[which]() }
             .setNegativeButton("סגירה", null)
             .show()
+    }
+
+    private fun exitForAWhile() {
+        store.returnPausedUntil = System.currentTimeMillis() + EXIT_PAUSE_MS
+        event("exit")
+        ping()
+        finish()
     }
 
     private fun confirmUnpair() {
@@ -697,6 +734,7 @@ class MainActivity : Activity() {
     }
 
     private fun openOverlaySettings() {
+        store.returnPausedUntil = System.currentTimeMillis() + SETTINGS_PAUSE_MS
         try {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         } catch (_: ActivityNotFoundException) {
@@ -791,7 +829,7 @@ class MainActivity : Activity() {
         lines.add(net + ip + (if (i.optBoolean("online")) "" else " · אין אינטרנט"))
         val sleepMs = i.optInt("attentiveTimeoutMs", 0)
         if (sleepMs > 0) lines.add("המכשיר מוגדר להירדם אחרי " + (sleepMs / 60_000) + " דקות בלי לחיצה בשלט. כדאי לכבות: הגדרות ← מערכת ← חשמל ואנרגיה")
-        if (!Device.canAutoStart(this)) lines.add("פתיחה אוטומטית כשהמכשיר עולה: לא מאושרת (בתפריט: ״אישור פתיחה אוטומטית״)")
+        if (!Device.canAutoStart(this)) lines.add("פתיחה וחזרה אוטומטית ללוח: לא מאושרות (בתפריט: ״אישור פתיחה אוטומטית״)")
         lines.add("לחיצה ארוכה על OK או על ״חזרה״ פותחת את התפריט")
         val wasShowing = mode == Mode.SHOWING
         titleView.text = "פרטי המכשיר"

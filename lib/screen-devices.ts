@@ -154,6 +154,8 @@ const EVENT_TEXT: Record<string, string> = {
   unpaired: "נותקה",
   crash: "האפליקציה קרסה",
   restart: "האפליקציה עלתה מחדש",
+  exit: "יצאו מהאפליקציה מהתפריט",
+  returned: "חזרה ללוח אחרי יציאה",
 };
 const RELOAD_REASON: Record<string, string> = {
   stale: "הדף נתקע", hung: "הדף לא הגיב", admin: "מהניהול", error: "אחרי תקלה", menu: "מהשלט", wake: "אחרי שהמסך נדלק",
@@ -179,7 +181,7 @@ export function tvDetails(info: DeviceInfo | null): { details: string; warnings:
     warnings.push("המכשיר מוגדר להירדם אחרי " + durationText(i.attentiveTimeoutMs) + " בלי לחיצה בשלט. כדאי לכבות: הגדרות ← מערכת ← חשמל ואנרגיה.");
   }
   if (i.canAutoStart === false) {
-    warnings.push("האפליקציה לא תיפתח לבד אחרי שהמכשיר נדלק מחדש. מאשרים: הגדרות ← אפליקציות ← גישה מיוחדת ← הצגה מעל אפליקציות אחרות ← אוטריקס TV.");
+    warnings.push("האפליקציה לא תיפתח לבד אחרי שהמכשיר נדלק מחדש, ולא תחזור ללוח אם יצאו ממנה. מאשרים: הגדרות ← אפליקציות ← גישה מיוחדת ← הצגה מעל אפליקציות אחרות ← אוטריקס TV.");
   }
   const recent = Array.isArray(i.recent) ? i.recent.slice(-4).reverse().map(tvEventText).join(" · ") : "";
   return { details, warnings, recent };

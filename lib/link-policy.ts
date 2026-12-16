@@ -206,6 +206,10 @@ export function checkLinkRequest(principal: LinkPrincipal, table: string, method
 /** העלאת תמונה מקישור אישי: רק הדיאטנית, רק לתיקיית התמונות של המנות, ורק קובץ תמונה */
 export function uploadPathAllowed(principal: LinkPrincipal, objectPath: string): string | null {
   if (principal.kind !== "dietitian") return null;
-  const m = /^department-media\/icons\/([A-Za-z0-9_-]{1,100}\.(?:jpe?g|png|webp|gif|avif|bmp))$/i.exec(objectPath);
-  return m ? "icons/" + m[1] : null;
+  // בתיקייה של בית האבות של הקישור (homes/<הבית>/icons), או בתיקייה הישנה (icons)
+  const m = /^department-media\/(?:homes\/([0-9a-f-]{36})\/)?icons\/([A-Za-z0-9_-]{1,100}\.(?:jpe?g|png|webp|gif|avif|bmp))$/i.exec(objectPath);
+  if (!m) return null;
+  if (m[1] && m[1] !== principal.homeId) return null;
+  // הנתיב נשאר כמו שהדפדפן ביקש (הוא בונה ממנו את הכתובת של התמונה)
+  return (m[1] ? `homes/${m[1]}/` : "") + "icons/" + m[2];
 }

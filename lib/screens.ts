@@ -2,7 +2,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { MAX_UPLOAD_BYTES, looksLikeImage, prepareImage } from "./image-prep";
-import { signalDepartments } from "./screen-signals";
+import { signalDepartments, homeFolder } from "./screen-signals";
 
 /**
  * אחרי שינוי בתוכן של מחלקה (פעילויות, הגדרות המסך, נושא השבוע, השם): המסכים שלה מרעננים את הנתונים
@@ -43,7 +43,7 @@ export async function uploadImage(supabase: SupabaseClient, input: File, folder:
   const file = prep.file;
   if (file.size > MAX_UPLOAD_BYTES) return { error: "התמונה גדולה מדי (עד 8MB)" };
   const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
-  const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const path = `${homeFolder(folder)}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
   const { error } = await supabase.storage.from("department-media").upload(path, file, { upsert: true, contentType: file.type || "image/jpeg" });
   if (error) return { error: "ההעלאה נכשלה: " + error.message };
   const { data } = supabase.storage.from("department-media").getPublicUrl(path);

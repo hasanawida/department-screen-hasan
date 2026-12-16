@@ -105,10 +105,10 @@ function LoginForm() {
 
       {/* צד מותג: אוטריקס */}
       <div className="relative hidden overflow-hidden md:block" aria-hidden="true"
-        style={{ background: 'radial-gradient(ellipse at 50% 45%, #10495C 0%, #0C3D4E 45%, #062D3A 100%)' }}>
+        style={{ background: 'radial-gradient(ellipse at 50% 50%, #0E4354 0%, #0A3746 50%, #062D3A 100%)' }}>
         <div className="absolute inset-0 flex items-center justify-center px-[8%]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/ottrix-tv.webp" alt="" className="w-full max-w-[640px]" />
+          <img src="/brand/ottrix-tv.webp" alt="" className="w-full max-w-[760px]" />
         </div>
         <p className="absolute bottom-10 right-10 left-10 text-2xl font-bold leading-snug text-white/90">
           מה שקורה היום בבית האבות,<br />על המסך, בגדול וברור.

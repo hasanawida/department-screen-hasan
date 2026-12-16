@@ -66,7 +66,13 @@ export default function HomesManager({ homes, currentId, ready }: { homes: HomeR
           <Card key={h.id}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <HomeLogo home={h} className="h-12 w-auto max-w-[220px]" />
+                {h.builtin_logo || h.logo_url ? (
+                  <HomeLogo home={h} className="h-12 w-auto max-w-[220px]" />
+                ) : (
+                  <div className="inline-flex h-12 items-center rounded-xl border border-dashed border-[#3F2F2D]/20 px-3 text-xs text-[#3F2F2D]/50">
+                    בלי לוגו — במסכים מוצג השם בכתב
+                  </div>
+                )}
                 <div className="mt-3 text-xl font-extrabold">{h.name}</div>
                 {h.tagline && <div className="text-sm text-[#3F2F2D]/60">{h.tagline}</div>}
                 <div className="mt-1 text-xs text-[#3F2F2D]/50">

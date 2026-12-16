@@ -71,6 +71,8 @@ class MainActivity : Activity() {
         private const val EXIT_PAUSE_MS = 30 * 60_000L
         /** פתיחת הגדרות המכשיר מהתפריט — חמש דקות לסדר */
         private const val SETTINGS_PAUSE_MS = 5 * 60_000L
+        /** המסך כבה: זו לא יציאה. תזכורת רחוקה ליתר ביטחון, אם כשיידלק יופיע משהו אחר */
+        private const val ASLEEP_RETURN_MS = 5 * 60_000L
         /** לבדיקה אוטומטית (אמולטור): להציג כתובת מסוימת בלי חיבור */
         const val EXTRA_TEST_PATH = "test_path"
         private const val TAG = "OttrixTV"
@@ -106,6 +108,10 @@ class MainActivity : Activity() {
     private var web: WebView? = null
 
     private var mode = Mode.STARTING
+    /** הלוח גלוי (בין onStart ל-onStop) */
+    private var started = false
+    /** יצאו מהלוח כשהמסך דלוק (ולא רק המסך כבה) — כשנחזור, זו "חזרה ללוח" */
+    private var away = false
     private var testPath: String? = null
     private var shownPath: String? = null
     private var session = Store.randomKey(9)
@@ -134,15 +140,17 @@ class MainActivity : Activity() {
         hideSystemBars()
         registerSignals()
         App.takeCrashInfo(this)?.let { event("crash", it) }
-        event(when {
-            intent?.hasExtra(EXTRA_FROM_BOOT) == true -> "boot"
-            intent?.getBooleanExtra(EXTRA_FROM_CRASH, false) == true -> "restart"
-            else -> "app_start"
-        })
+        val comeback = intent?.getBooleanExtra(EXTRA_COMEBACK, false) == true
+        when {
+            intent?.hasExtra(EXTRA_FROM_BOOT) == true -> event("boot")
+            intent?.getBooleanExtra(EXTRA_FROM_CRASH, false) == true -> event("restart")
+            comeback && screenOn() -> Unit  // onComeback רושם "returned"
+            else -> event("app_start")
+        }
         testPath = intent?.getStringExtra(EXTRA_TEST_PATH)?.takeIf { validPath(it) }
         start()
         selfTestCrash(intent)
-        onComeback(intent)
+        onComeback(intent, fresh = true)
         main.postDelayed(heartbeat, PING_MS)
         main.postDelayed(watchdog, WATCH_MS)
     }
@@ -155,27 +163,49 @@ class MainActivity : Activity() {
             showScreen(it)
         }
         selfTestCrash(intent)
-        onComeback(intent)
+        onComeback(intent, fresh = false)
     }
 
-    private fun onComeback(i: Intent?) {
-        if (i?.getBooleanExtra(EXTRA_COMEBACK, false) == true) {
-            store.returnPausedUntil = 0
+    /** ההתראה של Comeback הגיעה: הלוח חזר למסך */
+    private fun onComeback(i: Intent?, fresh: Boolean) {
+        if (i == null || !i.getBooleanExtra(EXTRA_COMEBACK, false)) return
+        i.removeExtra(EXTRA_COMEBACK)
+        val back = fresh || away
+        away = false
+        // כשהמסך כבוי — רק מחזירים את הלוח לראש, בשקט. הוא יופיע כשהמסך יידלק.
+        if (back && screenOn()) {
             event("returned")
             ping()
         }
     }
 
-    override fun onStart() {
-        super.onStart()
-        Comeback.cancel(this)
+    /** יש לוח לשמור עליו: המכשיר מחובר למחלקה (או מציג לוח). לפני החיבור יוצאים בחופשיות. */
+    private fun keepsBoard(): Boolean = store.token != null || mode == Mode.SHOWING
+
+    private fun scheduleReturn(minMs: Long) {
+        val pause = store.returnPausedUntil - System.currentTimeMillis()
+        Comeback.schedule(this, maxOf(minMs, pause))
     }
 
-    /** יצאו מהאפליקציה (או שהמסך כבה) — מתזמנים חזרה ללוח */
+    override fun onStart() {
+        super.onStart()
+        started = true
+        Comeback.cancel(this)
+        if (store.returnPausedUntil != 0L) store.returnPausedUntil = 0
+    }
+
     override fun onStop() {
         super.onStop()
-        val now = System.currentTimeMillis()
-        Comeback.schedule(this, maxOf(RETURN_MS, store.returnPausedUntil - now))
+        started = false
+        if (!keepsBoard()) return
+        if (screenOn()) {
+            // יצאו מהלוח: "בית" בשלט, אפליקציה אחרת, הגדרות — חוזרים אחרי דקה
+            away = true
+            scheduleReturn(RETURN_MS)
+        } else {
+            // המסך כבה (כיבוי בשלט, המתנה). כשיידלק — screenReceiver בודק שהלוח מוצג.
+            scheduleReturn(ASLEEP_RETURN_MS)
+        }
     }
 
     private fun selfTestCrash(i: Intent?) {
@@ -187,6 +217,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         hideSystemBars()
+        away = false
         web?.onResume()
         // חזרה לאפליקציה: נותנים לדף כמה שניות להתעורר, ואז בודקים שהוא חי
         main.postDelayed({ checkPage(wake = true) }, 12_000)
@@ -612,6 +643,12 @@ class MainActivity : Activity() {
                     event("screen_on")
                     main.postDelayed({ ping() }, 3_000)
                     main.postDelayed({ checkPage(wake = true) }, 12_000)
+                    // הטלוויזיה נדלקה על משהו אחר (מסך הבית, ערוץ) — חוזרים ללוח אחרי דקה.
+                    // אם הלוח עולה בעצמו, onStart מבטל.
+                    if (!started && keepsBoard()) {
+                        away = true
+                        scheduleReturn(RETURN_MS)
+                    }
                 }
             }
         }
@@ -705,7 +742,7 @@ class MainActivity : Activity() {
         add("פרטי המכשיר") { showDeviceInfo(30_000) }
         if (!Device.canAutoStart(this)) add("אישור פתיחה אוטומטית") { openOverlaySettings() }
         if (store.token != null) add("ניתוק מהמחלקה") { confirmUnpair() }
-        add("יציאה (הלוח יחזור לבד אחרי חצי שעה)") { exitForAWhile() }
+        add(if (keepsBoard()) "יציאה (הלוח יחזור לבד אחרי חצי שעה)" else "יציאה מהאפליקציה") { exitForAWhile() }
         AlertDialog.Builder(this)
             .setTitle("אוטריקס TV")
             .setItems(labels.toTypedArray()) { _, which -> actions[which]() }

@@ -76,6 +76,7 @@ class MainActivity : Activity() {
         /** לבדיקה אוטומטית (אמולטור): להציג כתובת מסוימת בלי חיבור */
         const val EXTRA_TEST_PATH = "test_path"
         private const val TAG = "OttrixTV"
+        /** הדיווח לשרת: ברירת המחדל, עד שהשרת קובע אחרת (pingSeconds בתשובה) */
         private const val PING_MS = 60_000L
         private const val WATCH_MS = 30_000L
         private const val STALE_SEC = 90L
@@ -151,7 +152,8 @@ class MainActivity : Activity() {
         start()
         selfTestCrash(intent)
         onComeback(intent, fresh = true)
-        main.postDelayed(heartbeat, PING_MS)
+        pingMs = store.pingSeconds.takeIf { it in 30..600 }?.let { it * 1000L } ?: PING_MS
+        main.postDelayed(heartbeat, pingMs)
         main.postDelayed(watchdog, WATCH_MS)
     }
 
@@ -550,11 +552,24 @@ class MainActivity : Activity() {
 
     // ───────────── דיווח לשרת ─────────────
 
+    /** כל כמה זמן לדווח — השרת קובע (כך משנים לכל הטלוויזיות בלי להתקין מחדש) */
+    private var pingMs = PING_MS
+
     private val heartbeat: Runnable = object : Runnable {
         override fun run() {
-            main.postDelayed(this, PING_MS)
+            main.postDelayed(this, pingMs)
             ping()
         }
+    }
+
+    private fun applyPingRate(seconds: Int) {
+        if (seconds !in 30..600) return
+        val ms = seconds * 1000L
+        if (ms == pingMs) return
+        pingMs = ms
+        store.pingSeconds = seconds
+        main.removeCallbacks(heartbeat)
+        main.postDelayed(heartbeat, pingMs)
     }
 
     private fun info(): JSONObject {
@@ -607,6 +622,7 @@ class MainActivity : Activity() {
             return
         }
         synchronized(events) { repeat(minOf(sentEvents, events.length())) { events.remove(0) } }
+        applyPingRate(j.optInt("pingSeconds", 0))
         if (!j.isNull("rowId")) store.rowId = j.optString("rowId")
         store.department = if (j.isNull("name")) null else j.optString("name")
 

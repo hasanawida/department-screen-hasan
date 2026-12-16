@@ -33,6 +33,11 @@ class Store(context: Context) {
         get() = p.getString("department", null)
         set(v) = p.edit().putString("department", v).apply()
 
+    /** עד מתי לא לחזור ללוח (אחרי יציאה מכוונת מהתפריט) */
+    var returnPausedUntil: Long
+        get() = p.getLong("return_paused_until", 0)
+        set(v) = p.edit().putLong("return_paused_until", v).apply()
+
     fun clearPairing() {
         p.edit().remove("token").remove("path").remove("row_id").remove("department").remove("pair_secret").apply()
     }

@@ -60,7 +60,7 @@ class App : Application() {
                 PendingIntent.getActivity(ctx, 7, open, flags)
             }
             val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            am.set(AlarmManager.RTC, System.currentTimeMillis() + 3_000, pi)
+            am.setWindow(AlarmManager.RTC, System.currentTimeMillis() + 3_000, 10_000, pi)
         }
 
         /** הקריסה האחרונה (אם הייתה) — לדיווח הבא. נקרא פעם אחת ונמחק */

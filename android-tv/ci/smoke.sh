@@ -30,6 +30,14 @@ adb shell dumpsys webviewupdate | head -20 > shots/webview.txt || true
 # פתיחה אוטומטית: מאשרים "הצגה מעל אפליקציות אחרות" (בטלוויזיה — מהתפריט של האפליקציה)
 adb shell appops set com.ottrix.tv SYSTEM_ALERT_WINDOW allow
 
+# "בית" בשלט: יוצאים מהאפליקציה — היא צריכה לחזור לבד אחרי דקה
+adb shell input keyevent KEYCODE_HOME
+sleep 8
+adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -2 > shots/resumed-after-home.txt
+sleep 100
+adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -2 > shots/resumed-after-comeback.txt
+adb exec-out screencap -p > shots/5a-after-home.png
+
 # קריסה: האפליקציה צריכה לעלות מחדש לבד
 adb shell am start -n com.ottrix.tv/.MainActivity --ez selftest_crash true
 sleep 25

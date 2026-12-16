@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { envAdminEmails } from "@/lib/supabase/middleware";
 import { parseAccess } from "@/lib/admin-access";
 import { listAuthUsers, requireFullAdmin, serviceClient } from "@/lib/admin-users-server";
+import { isOwnerEmail } from "@/lib/homes-server";
 
 export const dynamic = "force-dynamic";
 
@@ -45,5 +46,6 @@ export async function GET() {
   });
 
   // envAdmins — מנהלים שמוגדרים בשרת (ADMIN_EMAILS). הם תמיד מורשים, ואי אפשר להסיר אותם מכאן
-  return NextResponse.json({ admins, envAdmins, me: me.user.email?.toLowerCase() ?? null, canEditAccess: !!accounts, accountsError });
+  // המיילים של הבעלים של המערכת גלויים רק לבעלים עצמם (לא למנהלים של בתי האבות)
+  return NextResponse.json({ admins, envAdmins: isOwnerEmail(me.user.email) ? envAdmins : [], me: me.user.email?.toLowerCase() ?? null, canEditAccess: !!accounts, accountsError });
 }

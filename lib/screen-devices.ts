@@ -117,11 +117,11 @@ export function whenText(iso: string | null | undefined, now: number): string {
 export function deviceName(d: Pick<ScreenDevice, "label" | "info">): string {
   if (d.label?.trim()) return d.label.trim();
   const i = (d.info ?? {}) as DeviceInfo & TvInfo;
-  if (i.app === "tv" && typeof i.model === "string" && i.model) return i.model + " · אשכולות TV";
+  if (i.app === "tv" && typeof i.model === "string" && i.model) return i.model + " · אוטריקס TV";
   return [i.platform, i.browser].filter(Boolean).join(" · ") || "מסך";
 }
 
-/* ── טלוויזיה עם האפליקציה (אשכולות TV): הפרטים שהמכשיר עצמו מדווח ── */
+/* ── טלוויזיה עם האפליקציה (אוטריקס TV): הפרטים שהמכשיר עצמו מדווח ── */
 
 export type TvEvent = { t: number; type: string; detail?: string };
 export type TvInfo = {
@@ -176,7 +176,7 @@ export function tvDetails(info: DeviceInfo | null): { details: string; warnings:
     warnings.push("המכשיר מוגדר להירדם אחרי " + durationText(i.attentiveTimeoutMs) + " בלי לחיצה בשלט. כדאי לכבות: הגדרות ← מערכת ← חשמל ואנרגיה.");
   }
   if (i.canAutoStart === false) {
-    warnings.push("האפליקציה לא תיפתח לבד אחרי שהמכשיר נדלק מחדש. מאשרים: הגדרות ← אפליקציות ← גישה מיוחדת ← הצגה מעל אפליקציות אחרות ← אשכולות TV.");
+    warnings.push("האפליקציה לא תיפתח לבד אחרי שהמכשיר נדלק מחדש. מאשרים: הגדרות ← אפליקציות ← גישה מיוחדת ← הצגה מעל אפליקציות אחרות ← אוטריקס TV.");
   }
   const recent = Array.isArray(i.recent) ? i.recent.slice(-4).reverse().map(tvEventText).join(" · ") : "";
   return { details, warnings, recent };
@@ -198,7 +198,7 @@ export function readDeviceInfo(): DeviceInfo {
     : /Linux/i.test(ua) ? (/aarch64|armv7|armv8|arm64/i.test(ua) ? "Raspberry Pi / Linux" : "Linux")
     : "";
   const browser =
-    /EshkolotTV/i.test(ua) ? "אשכולות TV"
+    /OttrixTV/i.test(ua) ? "אוטריקס TV"
     : (window as unknown as { fully?: unknown }).fully || /Fully/i.test(ua) ? "Fully Kiosk"
     : /SamsungBrowser/i.test(ua) ? "Samsung Internet"
     : /Edg\//i.test(ua) ? "Edge"

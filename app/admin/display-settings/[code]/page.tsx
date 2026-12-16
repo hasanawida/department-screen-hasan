@@ -20,6 +20,7 @@ import { ScreenFrame, usePreviewCu } from "@/components/admin/brand-ui";
 import { useAdminAccess } from "@/components/admin/access-context";
 import { filterDepts } from "@/lib/admin-access";
 import {
+import { homeFolder } from "@/lib/screen-signals";
   NOTICE_MAX_IMAGES, displaySettings, israelDateISO, weekDatesISO, weekStartISO, weeklyBoardSettings, type NoticeContent,
 } from "@/lib/week";
 
@@ -185,7 +186,7 @@ export default function DisplaySettingsPage() {
       let url = "";
       if (isPdf) {
         if (file.size > MAX_PDF_BYTES) { errors.push(`${file.name}: קובץ PDF גדול מדי (עד 20MB)`); continue; }
-        const path = `media/${deptId}-${Date.now()}-${rand()}.pdf`;
+        const path = `${homeFolder("media")}/${deptId}-${Date.now()}-${rand()}.pdf`;
         const { error } = await supabase.storage.from("department-media").upload(path, file, { upsert: true, contentType: "application/pdf" });
         if (error) { errors.push(`${file.name}: ההעלאה נכשלה (${error.message})`); continue; }
         url = supabase.storage.from("department-media").getPublicUrl(path).data.publicUrl;

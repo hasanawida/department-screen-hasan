@@ -21,6 +21,11 @@ export function setSignalHome(id: string | null | undefined) {
   signalHome = id || null;
 }
 
+/** התיקייה של הבית באחסון: קבצים חדשים נשמרים תחת homes/<הבית>/ (ראו scripts/023_storage_homes.sql) */
+export function homeFolder(folder: string): string {
+  return signalHome ? `homes/${signalHome}/${folder}` : folder;
+}
+
 /** שליחת האות בלי להצטרף לערוץ — בבקשה רגילה לשרת, ומשם לכל המסכים שמאזינים */
 function send(supabase: SupabaseClient, base: ScreensRefreshPayload) {
   const payload: ScreensRefreshPayload = signalHome ? { ...base, home: signalHome } : base;

@@ -1,0 +1,110 @@
+12-16 15:35:19.193 E/chromium( 2459): [2459:2493:ERROR:client_auth_signer.cc(205)] Cast certificate verification: CastCertError::ERR_CERTS_MISSING
+12-16 15:35:19.193 I/chromium( 2459): [2459:2493:INFO:metrics_recorder.cc(188)] cast event: Cast.Auth.Error.CertMissing
+12-16 15:35:19.317 I/chromium( 2459): [2459:2459:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.GetTrustedDevices.Out.Error
+12-16 15:35:19.500 I/chromium( 2459): [2459:2459:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.Register.Out.Error
+12-16 15:35:20.782 I/OttrixTV( 2989): event app_start 
+12-16 15:35:36.685 I/chromium( 2459): [2459:2459:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.GetTrustedDevices.Out.Error
+12-16 15:35:46.299 I/OttrixTV( 2989): load /display/vatikim-b?preview=1 (null)
+12-16 15:36:01.544 I/chromium( 2459): [2459:2459:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.GetTrustedDevices.Out.Error
+12-16 15:36:14.041 I/chromium( 2459): [metrics_stat_logger] Cast.Auth.Error.CertMissing=1
+12-16 15:36:14.041 I/chromium( 2459): [metrics_stat_logger] Cloud.Transport.Https.GetTrustedDevices.Out.Error=3
+12-16 15:36:14.041 I/chromium( 2459): [metrics_stat_logger] Cloud.Transport.Https.Register.Out.Error=1
+12-16 15:36:16.346 I/chromium( 2459): [2459:2459:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.Register.Out.Error
+12-16 15:37:12.681 I/chromium( 2459): [2459:2459:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.GetTrustedDevices.Out.Error
+12-16 15:37:14.041 I/chromium( 2459): [metrics_stat_logger] Cloud.Transport.Https.GetTrustedDevices.Out.Error=1
+12-16 15:37:14.041 I/chromium( 2459): [metrics_stat_logger] Cloud.Transport.Https.Register.Out.Error=1
+12-16 15:37:46.700 D/AndroidRuntime( 4510): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 15:37:46.702 I/AndroidRuntime( 4510): Using default boot image
+12-16 15:37:46.702 I/AndroidRuntime( 4510): Leaving lock profiling enabled
+12-16 15:37:46.787 D/AndroidRuntime( 4510): Calling main entry com.android.commands.input.Input
+12-16 15:37:46.801 D/AndroidRuntime( 4510): Shutting down VM
+12-16 15:37:51.081 D/AndroidRuntime( 4544): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 15:37:51.083 I/AndroidRuntime( 4544): Using default boot image
+12-16 15:37:51.083 I/AndroidRuntime( 4544): Leaving lock profiling enabled
+12-16 15:37:51.147 D/AndroidRuntime( 4544): Calling main entry com.android.commands.input.Input
+12-16 15:37:51.151 D/AndroidRuntime( 4544): Shutting down VM
+12-16 15:38:05.737 I/chromium( 2459): [2459:2459:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.Register.Out.Error
+12-16 15:38:14.041 I/chromium( 2459): [metrics_stat_logger] Cloud.Transport.Https.Register.Out.Error=1
+12-16 15:38:56.626 I/chromium( 2459): [2459:2459:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.GetTrustedDevices.Out.Error
+12-16 15:39:14.041 I/chromium( 2459): [metrics_stat_logger] Cloud.Transport.Https.GetTrustedDevices.Out.Error=1
+12-16 15:39:17.869 W/ActivityTaskManager(  473): Background activity start for com.ottrix.tv allowed because SYSTEM_ALERT_WINDOW permission is granted.
+12-16 15:39:17.877 I/OttrixTV( 2989): event returned 
+12-16 15:39:39.960 D/AndroidRuntime( 4617): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 15:39:39.962 I/AndroidRuntime( 4617): Using default boot image
+12-16 15:39:39.962 I/AndroidRuntime( 4617): Leaving lock profiling enabled
+12-16 15:39:40.021 D/AndroidRuntime( 4617): Calling main entry com.android.commands.input.Input
+12-16 15:39:40.027 D/AndroidRuntime( 4617): Shutting down VM
+12-16 15:39:40.504 I/OttrixTV( 2989): event screen_off 
+12-16 15:39:48.581 D/AndroidRuntime( 4641): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-16 15:39:48.583 I/AndroidRuntime( 4641): Using default boot image
+12-16 15:39:48.583 I/AndroidRuntime( 4641): Leaving lock profiling enabled
+12-16 15:39:48.647 D/AndroidRuntime( 4641): Calling main entry com.android.commands.input.Input
+12-16 15:39:48.651 D/AndroidRuntime( 4641): Shutting down VM
+12-16 15:39:48.802 I/OttrixTV( 2989): event screen_on 
+12-16 15:40:48.805 W/ActivityTaskManager(  473): Background activity start for com.ottrix.tv allowed because SYSTEM_ALERT_WINDOW permission is granted.
+12-16 15:40:48.907 I/OttrixTV( 2989): event returned 
+12-16 15:41:39.411 D/AndroidRuntime( 2989): Shutting down VM
+12-16 15:41:39.411 E/AndroidRuntime( 2989): FATAL EXCEPTION: main
+12-16 15:41:39.411 E/AndroidRuntime( 2989): Process: com.ottrix.tv, PID: 2989
+12-16 15:41:39.411 E/AndroidRuntime( 2989): java.lang.IllegalStateException: selftest crash
+12-16 15:41:39.411 E/AndroidRuntime( 2989): 	at com.ottrix.tv.MainActivity.selfTestCrash$lambda$6(MainActivity.kt:215)
+12-16 15:41:39.411 E/AndroidRuntime( 2989): 	at com.ottrix.tv.MainActivity.$r8$lambda$sOW6V2yojdiJ0COUMGeteqkOGVs(Unknown Source:0)
+12-16 15:41:39.411 E/AndroidRuntime( 2989): 	at com.ottrix.tv.MainActivity$$ExternalSyntheticLambda16.run(D8$$SyntheticClass:0)
+12-16 15:41:39.411 E/AndroidRuntime( 2989): 	at android.os.Handler.handleCallback(Handler.java:938)
+12-16 15:41:39.411 E/AndroidRuntime( 2989): 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-16 15:41:39.411 E/AndroidRuntime( 2989): 	at android.os.Looper.loop(Looper.java:223)
+12-16 15:41:39.411 E/AndroidRuntime( 2989): 	at android.app.ActivityThread.main(ActivityThread.java:7656)
+12-16 15:41:39.411 E/AndroidRuntime( 2989): 	at java.lang.reflect.Method.invoke(Native Method)
+12-16 15:41:39.411 E/AndroidRuntime( 2989): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:592)
+12-16 15:41:39.411 E/AndroidRuntime( 2989): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:947)
+12-16 15:41:39.412 E/OttrixTV( 2989): crash
+12-16 15:41:39.412 E/OttrixTV( 2989): java.lang.IllegalStateException: selftest crash
+12-16 15:41:39.412 E/OttrixTV( 2989): 	at com.ottrix.tv.MainActivity.selfTestCrash$lambda$6(MainActivity.kt:215)
+12-16 15:41:39.412 E/OttrixTV( 2989): 	at com.ottrix.tv.MainActivity.$r8$lambda$sOW6V2yojdiJ0COUMGeteqkOGVs(Unknown Source:0)
+12-16 15:41:39.412 E/OttrixTV( 2989): 	at com.ottrix.tv.MainActivity$$ExternalSyntheticLambda16.run(D8$$SyntheticClass:0)
+12-16 15:41:39.412 E/OttrixTV( 2989): 	at android.os.Handler.handleCallback(Handler.java:938)
+12-16 15:41:39.412 E/OttrixTV( 2989): 	at android.os.Handler.dispatchMessage(Handler.java:99)
+12-16 15:41:39.412 E/OttrixTV( 2989): 	at android.os.Looper.loop(Looper.java:223)
+12-16 15:41:39.412 E/OttrixTV( 2989): 	at android.app.ActivityThread.main(ActivityThread.java:7656)
+12-16 15:41:39.412 E/OttrixTV( 2989): 	at java.lang.reflect.Method.invoke(Native Method)
+12-16 15:41:39.412 E/OttrixTV( 2989): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:592)
+12-16 15:41:39.412 E/OttrixTV( 2989): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:947)
+12-16 15:41:44.415 W/ActivityTaskManager(  473): Background activity start for com.ottrix.tv allowed because SYSTEM_ALERT_WINDOW permission is granted.
+12-16 15:41:44.774 I/OttrixTV( 4698): event crash IllegalStateException: selftest crash
+12-16 15:41:44.774 I/OttrixTV( 4698): event restart 
+12-16 15:42:00.379 I/chromium( 2459): [2459:2459:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.Register.Out.Error
+12-16 15:42:23.195 D/AndroidRuntime(  261): >>>>>> START com.android.internal.os.ZygoteInit uid 0 <<<<<<
+12-16 15:42:23.219 I/AndroidRuntime(  261): Using default boot image
+12-16 15:42:23.219 I/AndroidRuntime(  261): Leaving lock profiling enabled
+12-16 15:42:28.060 I/AndroidRuntime(  657): VM exiting with result code 0, cleanup skipped.
+12-16 15:42:37.556 E/Finsky  ( 1644): network time: 10, HTTP status code: na, exception com.android.volley.NoConnectionError: org.chromium.net.impl.NetworkExceptionImpl: Exception in CronetUrlRequest: net::ERR_INTERNET_DISCONNECTED, ErrorCode=2, InternalErrorCode=-106, Retryable=false
+12-16 15:42:37.556 E/Finsky  ( 1644): Caused by: com.android.volley.NoConnectionError: org.chromium.net.impl.NetworkExceptionImpl: Exception in CronetUrlRequest: net::ERR_INTERNET_DISCONNECTED, ErrorCode=2, InternalErrorCode=-106, Retryable=false
+12-16 15:42:37.556 E/Finsky  ( 1644): Caused by: org.chromium.net.impl.NetworkExceptionImpl: Exception in CronetUrlRequest: net::ERR_INTERNET_DISCONNECTED, ErrorCode=2, InternalErrorCode=-106, Retryable=false
+12-16 15:42:37.556 E/Finsky  ( 1644): 	at org.chromium.net.impl.CronetUrlRequest.onError(PG:75)
+12-16 15:42:37.557 E/Finsky  ( 1644): com.google.android.finsky.unifiedsync.SyncExceptions$SyncCompositeException: CompositeException occurred containing 1 exception(s), unique errors: [Sync failed for account: null, payloads: [5], and cause: org.chromium.net.impl.NetworkExceptionImpl: Exception in CronetUrlRequest: net::ERR_INTERNET_DISCONNECTED, ErrorCode=2, InternalErrorCode=-106, Retryable=false]
+12-16 15:42:37.557 E/Finsky  ( 1644): Caused by: com.google.android.finsky.unifiedsync.SyncExceptions$WrappedSyncException: Sync failed for account: null, payloads: [5], and cause: org.chromium.net.impl.NetworkExceptionImpl: Exception in CronetUrlRequest: net::ERR_INTERNET_DISCONNECTED, ErrorCode=2, InternalErrorCode=-106, Retryable=false
+12-16 15:42:37.557 E/Finsky  ( 1644): Caused by: network time: 10, HTTP status code: na, exception com.android.volley.NoConnectionError: org.chromium.net.impl.NetworkExceptionImpl: Exception in CronetUrlRequest: net::ERR_INTERNET_DISCONNECTED, ErrorCode=2, InternalErrorCode=-106, Retryable=false
+12-16 15:42:37.557 E/Finsky  ( 1644): Caused by: com.android.volley.NoConnectionError: org.chromium.net.impl.NetworkExceptionImpl: Exception in CronetUrlRequest: net::ERR_INTERNET_DISCONNECTED, ErrorCode=2, InternalErrorCode=-106, Retryable=false
+12-16 15:42:37.557 E/Finsky  ( 1644): Caused by: org.chromium.net.impl.NetworkExceptionImpl: Exception in CronetUrlRequest: net::ERR_INTERNET_DISCONNECTED, ErrorCode=2, InternalErrorCode=-106, Retryable=false
+12-16 15:42:37.557 E/Finsky  ( 1644): 	at org.chromium.net.impl.CronetUrlRequest.onError(PG:75)
+12-16 15:42:37.557 E/Finsky  ( 1644): Caused by: com.google.android.finsky.unifiedsync.SyncExceptions$SyncCompositeException: CompositeException occurred containing 1 exception(s), unique errors: [Sync failed for account: null, payloads: [5], and cause: org.chromium.net.impl.NetworkExceptionImpl: Exception in CronetUrlRequest: net::ERR_INTERNET_DISCONNECTED, ErrorCode=2, InternalErrorCode=-106, Retryable=false]
+12-16 15:42:37.557 E/Finsky  ( 1644): Caused by: com.google.android.finsky.unifiedsync.SyncExceptions$WrappedSyncException: Sync failed for account: null, payloads: [5], and cause: org.chromium.net.impl.NetworkExceptionImpl: Exception in CronetUrlRequest: net::ERR_INTERNET_DISCONNECTED, ErrorCode=2, InternalErrorCode=-106, Retryable=false
+12-16 15:42:37.557 E/Finsky  ( 1644): Caused by: network time: 10, HTTP status code: na, exception com.android.volley.NoConnectionError: org.chromium.net.impl.NetworkExceptionImpl: Exception in CronetUrlRequest: net::ERR_INTERNET_DISCONNECTED, ErrorCode=2, InternalErrorCode=-106, Retryable=false
+12-16 15:42:37.557 E/Finsky  ( 1644): Caused by: com.android.volley.NoConnectionError: org.chromium.net.impl.NetworkExceptionImpl: Exception in CronetUrlRequest: net::ERR_INTERNET_DISCONNECTED, ErrorCode=2, InternalErrorCode=-106, Retryable=false
+12-16 15:42:37.557 E/Finsky  ( 1644): Caused by: org.chromium.net.impl.NetworkExceptionImpl: Exception in CronetUrlRequest: net::ERR_INTERNET_DISCONNECTED, ErrorCode=2, InternalErrorCode=-106, Retryable=false
+12-16 15:42:37.557 E/Finsky  ( 1644): 	at org.chromium.net.impl.CronetUrlRequest.onError(PG:75)
+12-16 15:42:37.558 E/Finsky  ( 1644): com.google.android.finsky.unifiedsync.SyncExceptions$SyncCompositeException: CompositeException occurred containing 1 exception(s), unique errors: [Sync failed for account: null, payloads: [5], and cause: org.chromium.net.impl.NetworkExceptionImpl: Exception in CronetUrlRequest: net::ERR_INTERNET_DISCONNECTED, ErrorCode=2, InternalErrorCode=-106, Retryable=false]
+12-16 15:42:37.558 E/Finsky  ( 1644): Caused by: com.google.android.finsky.unifiedsync.SyncExceptions$WrappedSyncException: Sync failed for account: null, payloads: [5], and cause: org.chromium.net.impl.NetworkExceptionImpl: Exception in CronetUrlRequest: net::ERR_INTERNET_DISCONNECTED, ErrorCode=2, InternalErrorCode=-106, Retryable=false
+12-16 15:42:37.558 E/Finsky  ( 1644): Caused by: network time: 10, HTTP status code: na, exception com.android.volley.NoConnectionError: org.chromium.net.impl.NetworkExceptionImpl: Exception in CronetUrlRequest: net::ERR_INTERNET_DISCONNECTED, ErrorCode=2, InternalErrorCode=-106, Retryable=false
+12-16 15:42:37.558 E/Finsky  ( 1644): Caused by: com.android.volley.NoConnectionError: org.chromium.net.impl.NetworkExceptionImpl: Exception in CronetUrlRequest: net::ERR_INTERNET_DISCONNECTED, ErrorCode=2, InternalErrorCode=-106, Retryable=false
+12-16 15:42:37.558 E/Finsky  ( 1644): Caused by: org.chromium.net.impl.NetworkExceptionImpl: Exception in CronetUrlRequest: net::ERR_INTERNET_DISCONNECTED, ErrorCode=2, InternalErrorCode=-106, Retryable=false
+12-16 15:42:37.558 E/Finsky  ( 1644): 	at org.chromium.net.impl.CronetUrlRequest.onError(PG:75)
+12-16 15:42:38.782 W/ActivityTaskManager(  478): Background activity start for com.ottrix.tv allowed because SYSTEM_ALERT_WINDOW permission is granted.
+12-16 15:42:38.879 I/OttrixTV( 2486): event boot 
+12-16 15:42:57.760 I/OttrixTV( 2486): event net_back 
+12-16 15:43:00.884 E/chromium( 1800): [1800:1800:ERROR:client_auth_signer.cc(205)] Cast certificate verification: CastCertError::ERR_CERTS_MISSING
+12-16 15:43:00.884 I/chromium( 1800): [1800:1800:INFO:metrics_recorder.cc(188)] cast event: Cast.Auth.Error.CertMissing
+12-16 15:43:01.131 I/chromium( 1800): [1800:1800:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.Register.Out.Error
+12-16 15:43:01.133 I/chromium( 1800): [1800:1800:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.Register.Out.Error
+12-16 15:43:09.107 I/chromium( 1800): [1800:1800:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.GetTrustedDevices.Out.Error
+12-16 15:43:29.087 I/chromium( 1800): [1800:1800:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.GetTrustedDevices.Out.Error

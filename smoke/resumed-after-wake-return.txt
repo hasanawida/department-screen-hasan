@@ -1,0 +1,2 @@
+    mResumedActivity: ActivityRecord{d526855 u0 com.ottrix.tv/.MainActivity t5}
+  ResumedActivity: ActivityRecord{d526855 u0 com.ottrix.tv/.MainActivity t5}
